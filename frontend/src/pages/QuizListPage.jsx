@@ -5,6 +5,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import StudentNavbar from '../components/StudentNavbar';
 import { useLiveRefresh } from '../utils/liveSync';
 import { clientCache } from '../utils/clientCache';
+import { formatDateTimeDisplay } from '../utils/dateTimeUtils';
 
 const QuizListPage = () => {
   const student = useMemo(() => {
@@ -154,14 +155,19 @@ const QuizListPage = () => {
                     <div className="pt-3.5 border-t border-[var(--border)] space-y-2.5">
                       {status === 'upcoming' && (
                         <div className="academic-badge academic-badge-warning w-full justify-start py-2 px-2.5">
-                          <Calendar size={13} /> Opens: {new Date(quiz.startDate).toLocaleString()}
+                          <Calendar size={13} /> Opens: {formatDateTimeDisplay(quiz.startDate)}
                         </div>
                       )}
                       {status === 'expired' && (
                         <div className="academic-badge academic-badge-danger w-full justify-start py-2 px-2.5">
                           <AlertCircle size={13} /> Closed:{' '}
-                          {new Date(quiz.endDate).toLocaleString()}
+                          {formatDateTimeDisplay(quiz.endDate)}
                         </div>
+                      )}
+                      {status === 'available' && quiz.endDate && (
+                        <p className="text-[11px] text-[var(--text-secondary)] flex items-center gap-1.5">
+                          <Calendar size={12} /> Closes: {formatDateTimeDisplay(quiz.endDate)}
+                        </p>
                       )}
 
                       {info.hasCompletedAttempt && (

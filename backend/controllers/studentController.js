@@ -787,7 +787,8 @@ const getStudentDashboard = asyncHandler(async (req, res) => {
       _id: l._id,
       title: l.title,
       courseModule: l.courseModule,
-      date: l.date,
+      date: l.lectureDate || l.date || l.createdAt,
+      lectureDate: l.lectureDate || l.date || l.createdAt,
       watched: watchedBy.includes(student.studentId),
     };
   });

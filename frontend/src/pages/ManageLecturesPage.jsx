@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { clientCache } from '../utils/clientCache';
+import { getLocalDateInputValue, splitIsoToLocalDateAndTime } from '../utils/dateTimeUtils';
 
 const ManageLecturesPage = () => {
   const cachedLectures = clientCache.get('admin_lectures_data');
@@ -30,7 +31,7 @@ const ManageLecturesPage = () => {
     description: '',
     courseModule: 'Module 1: Fundamentals',
     order: 1,
-    lectureDate: new Date().toISOString().slice(0, 10),
+    lectureDate: getLocalDateInputValue(0),
     videoUrl: '',
     resourceUrl: '',
     campus: '',
@@ -75,7 +76,7 @@ const ManageLecturesPage = () => {
       description: '',
       courseModule: 'Module 1: Fundamentals',
       order: lectures.length + 1,
-      lectureDate: new Date().toISOString().slice(0, 10),
+      lectureDate: getLocalDateInputValue(0),
       videoUrl: '',
       resourceUrl: '',
       campus: '',
@@ -110,7 +111,7 @@ const ManageLecturesPage = () => {
       description: lec.description || '',
       courseModule: lec.courseModule || 'General',
       order: lec.order || 1,
-      lectureDate: lec.lectureDate ? new Date(lec.lectureDate).toISOString().slice(0, 10) : '',
+      lectureDate: lec.lectureDate ? splitIsoToLocalDateAndTime(lec.lectureDate).date : '',
       videoUrl: lec.videoUrl || '',
       resourceUrl: lec.resourceUrl || '',
       campus: lec.campus || '',

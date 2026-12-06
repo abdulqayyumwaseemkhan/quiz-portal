@@ -20,6 +20,7 @@ import {
 import toast from 'react-hot-toast';
 import { broadcastLiveUpdate } from '../utils/liveSync';
 import { clientCache } from '../utils/clientCache';
+import { getLocalDateInputValue } from '../utils/dateTimeUtils';
 
 const BUBBLE_OPTIONS = [
   {
@@ -72,7 +73,7 @@ const ManageAttendancePage = () => {
   const [showCreate, setShowCreate] = useState(false);
   const [sessionForm, setSessionForm] = useState({
     lectureTitle: '',
-    date: new Date().toISOString().slice(0, 10),
+    date: getLocalDateInputValue(0),
     time: '02:00 PM - 04:00 PM',
     campus: '',
     batch: '',

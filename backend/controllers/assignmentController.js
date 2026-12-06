@@ -36,6 +36,13 @@ const uploadToCloudinary = (buffer, folder, originalFilename = 'submission') => 
 
 // --- Admin Controllers ---
 
+const parseValidDueDate = (rawDueDate) => {
+  if (!rawDueDate) return null;
+  const parsed = new Date(rawDueDate);
+  if (Number.isNaN(parsed.getTime())) return null;
+  return parsed;
+};
+
 const createAssignment = asyncHandler(async (req, res) => {
   const {
     title,
@@ -49,10 +56,16 @@ const createAssignment = asyncHandler(async (req, res) => {
     category,
   } = req.body;
 
+  const parsedDueDate = parseValidDueDate(dueDate);
+  if (!parsedDueDate) {
+    res.status(400);
+    throw new Error('Please provide a valid due date and time');
+  }
+
   const assignment = await Assignment.create({
     title: title.trim(),
     description: description || '',
-    dueDate,
+    dueDate: parsedDueDate,
     totalMarks: Number(totalMarks) || 100,
     allowLateSubmission: allowLateSubmission !== undefined ? Boolean(allowLateSubmission) : true,
     campus: (campus || '').trim(),
@@ -91,9 +104,20 @@ const getAssignments = asyncHandler(async (req, res) => {
 
 const updateAssignment = asyncHandler(async (req, res) => {
   const scope = getAdminScope(req, 'createdBy');
+  const updatePayload = { ...req.body };
+
+  if (updatePayload.dueDate !== undefined) {
+    const parsedDue = parseValidDueDate(updatePayload.dueDate);
+    if (!parsedDue) {
+      res.status(400);
+      throw new Error('Please provide a valid due date and time');
+    }
+    updatePayload.dueDate = parsedDue;
+  }
+
   const assignment = await Assignment.findOneAndUpdate(
     { _id: req.params.id, ...scope },
-    req.body,
+    updatePayload,
     { new: true, runValidators: true }
   );
   if (!assignment) {
@@ -107,6 +131,22 @@ const updateAssignment = asyncHandler(async (req, res) => {
       { assignmentId: assignment._id },
       { $set: { maxMarks: newTotal } }
     );
+  }
+
+  // If dueDate was updated, re-evaluate isLate & status on existing ungraded submissions so extended deadlines clear false 'Late' badges!
+  if (updatePayload.dueDate) {
+    const existingSubs = await Submission.find({ assignmentId: assignment._id });
+    for (const sub of existingSubs) {
+      const subTime = sub.submittedAt ? new Date(sub.submittedAt) : new Date();
+      const nowLate = subTime > assignment.dueDate;
+      if (sub.isLate !== nowLate) {
+        sub.isLate = nowLate;
+        if (sub.marksObtained === null || sub.marksObtained === undefined) {
+          sub.status = nowLate ? 'late' : 'submitted';
+        }
+        await sub.save();
+      }
+    }
   }
 
   res.json(assignment);
@@ -158,6 +198,7 @@ const getSubmissionsForAssignment = asyncHandler(async (req, res) => {
     maxMarks: assignmentTotal,
     assignmentTotalMarks: assignmentTotal,
     assignmentProjectType: assignment.projectType || 'vanilla',
+    assignmentDueDate: assignment.dueDate || null,
   }));
   res.json(synced);
 });

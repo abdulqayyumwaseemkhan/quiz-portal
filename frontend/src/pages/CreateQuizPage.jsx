@@ -4,6 +4,7 @@ import Navbar from '../components/AdminNavbar';
 import { useNavigate } from 'react-router-dom';
 import { Save, ArrowLeft, Calendar } from 'lucide-react';
 import toast from 'react-hot-toast';
+import { combineLocalDateAndTimeToIso, formatDateTimeDisplay } from '../utils/dateTimeUtils';
 
 const CreateQuizPage = () => {
   const [formData, setFormData] = useState({
@@ -13,8 +14,10 @@ const CreateQuizPage = () => {
     format: 'hybrid',
     duration: 30,
     totalMarks: 10,
-    startDate: '',
-    endDate: '',
+    startDatePart: '',
+    startTimePart: '09:00',
+    endDatePart: '',
+    endTimePart: '23:59',
     campus: '',
     batch: '',
     attemptsAllowed: 1,
@@ -34,12 +37,24 @@ const CreateQuizPage = () => {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    const startIso = formData.startDatePart
+      ? combineLocalDateAndTimeToIso(formData.startDatePart, formData.startTimePart || '09:00')
+      : null;
+    const endIso = formData.endDatePart
+      ? combineLocalDateAndTimeToIso(formData.endDatePart, formData.endTimePart || '23:59')
+      : null;
+
+    if (startIso && endIso && new Date(endIso) <= new Date(startIso)) {
+      toast.error('End date & time must be after Start date & time');
+      return;
+    }
+
     setLoading(true);
     try {
       const payload = {
         ...formData,
-        startDate: formData.startDate ? new Date(formData.startDate).toISOString() : null,
-        endDate: formData.endDate ? new Date(formData.endDate).toISOString() : null,
+        startDate: startIso,
+        endDate: endIso,
       };
       const { data } = await API.post('/quizzes', payload);
       toast.success('Quiz created. Now add or upload questions.');
@@ -197,31 +212,89 @@ const CreateQuizPage = () => {
           </div>
 
           <div className="p-4 rounded-xl bg-[var(--bg-muted)] border border-[var(--border)] space-y-4">
-            <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-[var(--text-secondary)]">
-              <Calendar size={15} /> Schedule Window (Optional)
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-[var(--text-secondary)]">
+                <Calendar size={15} /> Schedule Window (Optional)
+              </div>
+              {(formData.startDatePart || formData.endDatePart) && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    setFormData({
+                      ...formData,
+                      startDatePart: '',
+                      startTimePart: '09:00',
+                      endDatePart: '',
+                      endTimePart: '23:59',
+                    })
+                  }
+                  className="text-xs font-semibold text-rose-500 hover:underline cursor-pointer"
+                >
+                  Clear Schedule
+                </button>
+              )}
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div>
-                <label className="block text-xs font-medium text-[var(--text-secondary)] mb-1">
-                  Start Date & Time
+              <div className="space-y-2">
+                <label className="block text-xs font-medium text-[var(--text-secondary)]">
+                  Start Date &amp; Time
                 </label>
-                <input
-                  type="datetime-local"
-                  className="input-field"
-                  value={formData.startDate}
-                  onChange={(e) => setFormData({ ...formData, startDate: e.target.value })}
-                />
+                <div className="grid grid-cols-2 gap-2">
+                  <input
+                    type="date"
+                    className="input-field"
+                    value={formData.startDatePart}
+                    onChange={(e) => setFormData({ ...formData, startDatePart: e.target.value })}
+                  />
+                  <input
+                    type="time"
+                    className="input-field"
+                    value={formData.startTimePart}
+                    disabled={!formData.startDatePart}
+                    onChange={(e) => setFormData({ ...formData, startTimePart: e.target.value })}
+                  />
+                </div>
+                {formData.startDatePart && (
+                  <p className="text-[11px] text-[var(--text-secondary)]">
+                    Opens:{' '}
+                    <strong>
+                      {formatDateTimeDisplay(
+                        combineLocalDateAndTimeToIso(formData.startDatePart, formData.startTimePart)
+                      )}
+                    </strong>
+                  </p>
+                )}
               </div>
-              <div>
-                <label className="block text-xs font-medium text-[var(--text-secondary)] mb-1">
-                  End Date & Time
+
+              <div className="space-y-2">
+                <label className="block text-xs font-medium text-[var(--text-secondary)]">
+                  End Date &amp; Time
                 </label>
-                <input
-                  type="datetime-local"
-                  className="input-field"
-                  value={formData.endDate}
-                  onChange={(e) => setFormData({ ...formData, endDate: e.target.value })}
-                />
+                <div className="grid grid-cols-2 gap-2">
+                  <input
+                    type="date"
+                    className="input-field"
+                    value={formData.endDatePart}
+                    onChange={(e) => setFormData({ ...formData, endDatePart: e.target.value })}
+                  />
+                  <input
+                    type="time"
+                    className="input-field"
+                    value={formData.endTimePart}
+                    disabled={!formData.endDatePart}
+                    onChange={(e) => setFormData({ ...formData, endTimePart: e.target.value })}
+                  />
+                </div>
+                {formData.endDatePart && (
+                  <p className="text-[11px] text-[var(--text-secondary)]">
+                    Closes:{' '}
+                    <strong>
+                      {formatDateTimeDisplay(
+                        combineLocalDateAndTimeToIso(formData.endDatePart, formData.endTimePart)
+                      )}
+                    </strong>
+                  </p>
+                )}
               </div>
             </div>
           </div>

@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import { useLiveRefresh, subscribeLiveUpdate } from '../utils/liveSync';
 import { clientCache } from '../utils/clientCache';
+import { formatDateTimeDisplay } from '../utils/dateTimeUtils';
 
 const StudentDashboardPage = () => {
   const initialStudent = (() => {
@@ -77,6 +78,8 @@ const StudentDashboardPage = () => {
 
   useLiveRefresh(fetchDashboard, 12000, [
     'ATTENDANCE_UPDATED',
+    'ASSIGNMENT_CREATED',
+    'ASSIGNMENT_UPDATED',
     'ASSIGNMENT_GRADED',
     'ASSIGNMENT_SUBMITTED',
     'ASSIGNMENT_SUBMISSION_DELETED',
@@ -301,10 +304,10 @@ const StudentDashboardPage = () => {
                         <div className="min-w-0">
                           <p className="text-sm font-semibold truncate">{a.title}</p>
                           <p className="text-xs text-[var(--text-secondary)] mt-0.5">
-                            {a.deadline
-                              ? `Due ${new Date(a.deadline).toLocaleDateString()}`
+                            {a.dueDate || a.deadline
+                              ? `Due ${formatDateTimeDisplay(a.dueDate || a.deadline)}`
                               : 'Open submission'}{' '}
-                            · {a.maxMarks || 100} marks
+                            · {a.totalMarks || a.maxMarks || 100} marks
                           </p>
                         </div>
                         <Link

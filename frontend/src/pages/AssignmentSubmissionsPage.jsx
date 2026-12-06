@@ -47,6 +47,7 @@ import {
   getCachedExtraction,
   setCachedExtraction,
 } from '../utils/zipAndRepoExtractor';
+import { formatDateTimeDisplay } from '../utils/dateTimeUtils';
 
 const formatBytes = (bytes, decimals = 1) => {
   if (!+bytes) return '0 B';
@@ -524,7 +525,7 @@ const AssignmentSubmissionsPage = () => {
       'Marks Obtained': s.marksObtained ?? 'Not Graded',
       'Max Marks': s.maxMarks || 100,
       'Remarks / Feedback': s.remarks || s.feedback || '',
-      'Submitted At': s.submittedAt ? new Date(s.submittedAt).toLocaleString() : '',
+      'Submitted At': s.submittedAt ? formatDateTimeDisplay(s.submittedAt) : '',
     }));
     const ws = XLSX.utils.json_to_sheet(rows);
     const wb = XLSX.utils.book_new();
@@ -599,6 +600,11 @@ const AssignmentSubmissionsPage = () => {
                 {inspectingSub.campus && (
                   <span className="text-xs text-[var(--text-muted)] hidden md:inline">
                     • {inspectingSub.campus} ({inspectingSub.batch})
+                  </span>
+                )}
+                {inspectingSub.submittedAt && (
+                  <span className="text-[11px] text-[var(--text-secondary)] hidden xl:inline">
+                    • Submitted {formatDateTimeDisplay(inspectingSub.submittedAt)}
                   </span>
                 )}
               </div>
@@ -1403,7 +1409,7 @@ const AssignmentSubmissionsPage = () => {
                           </span>
                         )}
                         <span className="text-[var(--text-muted)] text-[11px]">
-                          {new Date(sub.submittedAt).toLocaleDateString()}
+                          {formatDateTimeDisplay(sub.submittedAt)}
                         </span>
                       </div>
                     </td>

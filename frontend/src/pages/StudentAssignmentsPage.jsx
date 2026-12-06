@@ -26,6 +26,7 @@ import WebIDE from '../components/WebIDE/WebIDE';
 import { broadcastLiveUpdate, useLiveRefresh } from '../utils/liveSync';
 import { clientCache } from '../utils/clientCache';
 import { sanitizeProjectZipForUpload } from '../utils/zipAndRepoExtractor';
+import { formatDateTimeDisplay, getDueRelativeLabel } from '../utils/dateTimeUtils';
 
 function ensureHttpsUrl(raw = '') {
   if (!raw || typeof raw !== 'string') return '';
@@ -67,7 +68,7 @@ const CATEGORY_CONFIG = {
 
 const MAX_DIRECT_FILE_BYTES = 4 * 1024 * 1024; // 4 MB (Vercel Serverless safe payload limit)
 
-const AssignmentCard = ({ assignment, student, setIdeAssignment, onSubmitted }) => {
+const AssignmentCard = ({ assignment, student, setIdeAssignment, onSubmitted, nowMs }) => {
   const [status, setStatus] = useState(assignment.mySubmission || null);
   const [file, setFile] = useState(null);
   const [imagePreview, setImagePreview] = useState(null);
@@ -166,10 +167,11 @@ const AssignmentCard = ({ assignment, student, setIdeAssignment, onSubmitted }) 
     }
   };
 
-  const isPastDue = new Date() > new Date(assignment.dueDate);
+  const isPastDue = nowMs > new Date(assignment.dueDate).getTime();
   const canSubmitLate = assignment.allowLateSubmission !== false;
   const isLocked = !status && isPastDue && !canSubmitLate;
   const maxScore = assignment.totalMarks || status?.maxMarks || 20;
+  const dueCountdown = getDueRelativeLabel(assignment.dueDate, nowMs);
 
   const renderStatusBadge = () => {
     if (status) {
@@ -202,7 +204,11 @@ const AssignmentCard = ({ assignment, student, setIdeAssignment, onSubmitted }) 
       );
     }
 
-    return <span className="academic-badge">Pending</span>;
+    return (
+      <span className="academic-badge">
+        {dueCountdown ? `Pending · ${dueCountdown}` : 'Pending'}
+      </span>
+    );
   };
 
   const handleFileSelect = async (e) => {
@@ -546,10 +552,10 @@ const AssignmentCard = ({ assignment, student, setIdeAssignment, onSubmitted }) 
           </div>
           <div className="flex flex-col items-end gap-1">
             {renderStatusBadge()}
-            <div className="flex items-center gap-1.5 text-[11px] text-[var(--text-secondary)]">
+            <div className="flex flex-wrap items-center justify-end gap-1.5 text-[11px] text-[var(--text-secondary)]">
               <span className="font-semibold text-[var(--text-primary)]">{maxScore} Marks</span>
               <span>·</span>
-              <span>Due: {new Date(assignment.dueDate).toLocaleDateString()}</span>
+              <span>Due: {formatDateTimeDisplay(assignment.dueDate)}</span>
             </div>
           </div>
         </div>
@@ -604,6 +610,13 @@ const AssignmentCard = ({ assignment, student, setIdeAssignment, onSubmitted }) 
                   </div>
                 )}
               </div>
+            )}
+
+            {status.submittedAt && (
+              <p className="text-[11px] text-[var(--text-secondary)] flex items-center gap-1.5">
+                <Clock size={12} />
+                <span>Submitted: {formatDateTimeDisplay(status.submittedAt)}</span>
+              </p>
             )}
 
             <div className="flex flex-col gap-2">
@@ -764,6 +777,12 @@ const StudentAssignmentsPage = () => {
   const [filterStatus, setFilterStatus] = useState('');
   const [loading, setLoading] = useState(!cached);
   const [ideAssignment, setIdeAssignment] = useState(null);
+  const [nowMs, setNowMs] = useState(() => Date.now());
+
+  useEffect(() => {
+    const id = setInterval(() => setNowMs(Date.now()), 30000);
+    return () => clearInterval(id);
+  }, []);
   const navigate = useNavigate();
 
   useEffect(() => {
@@ -936,6 +955,7 @@ const StudentAssignmentsPage = () => {
                   student={student}
                   setIdeAssignment={setIdeAssignment}
                   onSubmitted={handleSubmittedUpdate}
+                  nowMs={nowMs}
                 />
               ))}
             </div>

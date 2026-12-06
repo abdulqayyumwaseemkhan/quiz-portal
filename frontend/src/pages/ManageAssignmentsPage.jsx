@@ -6,6 +6,13 @@ import { Link } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import { broadcastLiveUpdate, useLiveRefresh } from '../utils/liveSync';
 import { clientCache } from '../utils/clientCache';
+import {
+  getLocalDateInputValue,
+  splitIsoToLocalDateAndTime,
+  combineLocalDateAndTimeToIso,
+  formatDateTimeDisplay,
+  getDueRelativeLabel,
+} from '../utils/dateTimeUtils';
 
 const CATEGORY_META = {
   coding: { label: '💻 Coding', color: 'text-indigo-600 bg-indigo-500/10' },
@@ -15,6 +22,15 @@ const CATEGORY_META = {
   graphic: { label: '🎨 Graphic / UI', color: 'text-fuchsia-600 bg-fuchsia-500/10' },
   video: { label: '🎬 Video', color: 'text-rose-600 bg-rose-500/10' },
   general: { label: '📄 General', color: 'text-gray-600 bg-gray-500/10' },
+};
+
+const PROJECT_TYPE_LABELS = {
+  mern: 'MERN Stack',
+  react: 'React',
+  node: 'Node + Express',
+  python: 'Python 3',
+  document: 'Doc / Media',
+  vanilla: 'Web (HTML/JS)',
 };
 
 const ManageAssignmentsPage = () => {
@@ -29,7 +45,8 @@ const ManageAssignmentsPage = () => {
   const [formData, setFormData] = useState({
     title: '',
     description: '',
-    dueDate: '',
+    dueDatePart: getLocalDateInputValue(7),
+    dueTimePart: '23:59',
     totalMarks: 100,
     allowLateSubmission: true,
     campus: '',
@@ -76,7 +93,8 @@ const ManageAssignmentsPage = () => {
     setFormData({
       title: '',
       description: '',
-      dueDate: '',
+      dueDatePart: getLocalDateInputValue(7),
+      dueTimePart: '23:59',
       totalMarks: 100,
       allowLateSubmission: true,
       campus: '',
@@ -86,18 +104,14 @@ const ManageAssignmentsPage = () => {
     });
   };
 
-  const toLocalInput = (utc) => {
-    if (!utc) return '';
-    const d = new Date(utc);
-    return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
-  };
-
   const handleEdit = (a) => {
+    const { date, time } = splitIsoToLocalDateAndTime(a.dueDate, '23:59');
     setEditingId(a._id);
     setFormData({
       title: a.title || '',
       description: a.description || '',
-      dueDate: toLocalInput(a.dueDate),
+      dueDatePart: date || getLocalDateInputValue(1),
+      dueTimePart: time || '23:59',
       totalMarks: a.totalMarks || 100,
       allowLateSubmission: a.allowLateSubmission !== false,
       campus: a.campus || '',
@@ -110,15 +124,37 @@ const ManageAssignmentsPage = () => {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    const dueDateIso = combineLocalDateAndTimeToIso(formData.dueDatePart, formData.dueTimePart);
+    if (!dueDateIso) {
+      toast.error('Please select a valid due date and due time');
+      return;
+    }
+
+    const payload = {
+      title: formData.title,
+      description: formData.description,
+      dueDate: dueDateIso,
+      totalMarks: formData.totalMarks,
+      allowLateSubmission: formData.allowLateSubmission,
+      campus: formData.campus,
+      batch: formData.batch,
+      projectType: formData.projectType,
+      category: formData.category,
+    };
+
     try {
       if (editingId) {
-        const { data } = await API.put(`/assignments/${editingId}`, formData);
-        setAssignments(assignments.map((a) => (a._id === editingId ? { ...a, ...data } : a)));
+        const { data } = await API.put(`/assignments/${editingId}`, payload);
+        const nextList = assignments.map((a) => (a._id === editingId ? { ...a, ...data } : a));
+        setAssignments(nextList);
+        clientCache.set('admin_assignments_data', nextList);
         broadcastLiveUpdate('ASSIGNMENT_UPDATED', { assignmentId: data._id });
         toast.success('Assignment updated');
       } else {
-        const { data } = await API.post('/assignments', formData);
-        setAssignments([data, ...assignments]);
+        const { data } = await API.post('/assignments', payload);
+        const nextList = [data, ...assignments];
+        setAssignments(nextList);
+        clientCache.set('admin_assignments_data', nextList);
         broadcastLiveUpdate('ASSIGNMENT_CREATED', { assignmentId: data._id });
         toast.success('Assignment created');
       }
@@ -212,12 +248,55 @@ const ManageAssignmentsPage = () => {
               <div>
                 <label className="block text-xs font-semibold uppercase mb-1">Due Date *</label>
                 <input
-                  type="datetime-local"
+                  type="date"
                   className="input-field"
-                  value={formData.dueDate}
-                  onChange={(e) => setFormData({ ...formData, dueDate: e.target.value })}
+                  value={formData.dueDatePart}
+                  onChange={(e) => setFormData({ ...formData, dueDatePart: e.target.value })}
                   required
                 />
+              </div>
+
+              <div>
+                <div className="flex items-center justify-between mb-1">
+                  <label className="block text-xs font-semibold uppercase">Due Time *</label>
+                  <div className="flex items-center gap-1">
+                    {[
+                      { label: '2 PM', val: '14:00' },
+                      { label: '5 PM', val: '17:00' },
+                      { label: '11:59 PM', val: '23:59' },
+                    ].map((preset) => (
+                      <button
+                        key={preset.val}
+                        type="button"
+                        onClick={() => setFormData({ ...formData, dueTimePart: preset.val })}
+                        className={`px-1.5 py-0.5 rounded text-[10px] font-semibold cursor-pointer transition-colors ${
+                          formData.dueTimePart === preset.val
+                            ? 'bg-[var(--accent)] text-white'
+                            : 'bg-[var(--bg-muted)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                        }`}
+                      >
+                        {preset.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                <input
+                  type="time"
+                  className="input-field"
+                  value={formData.dueTimePart}
+                  onChange={(e) => setFormData({ ...formData, dueTimePart: e.target.value })}
+                  required
+                />
+                {formData.dueDatePart && (
+                  <p className="text-[11px] text-[var(--text-secondary)] mt-1">
+                    Deadline:{' '}
+                    <strong className="text-[var(--text-primary)]">
+                      {formatDateTimeDisplay(
+                        combineLocalDateAndTimeToIso(formData.dueDatePart, formData.dueTimePart)
+                      )}
+                    </strong>
+                  </p>
+                )}
               </div>
 
               <div>
@@ -358,11 +437,7 @@ const ManageAssignmentsPage = () => {
                             {CATEGORY_META[assignment.category]?.label || '💻 Coding'}
                           </span>
                           <span className="text-[11px] font-semibold px-2 py-0.5 rounded bg-[var(--bg-muted)] uppercase">
-                            {assignment.projectType === 'react'
-                              ? 'React'
-                              : assignment.projectType === 'document'
-                              ? 'Doc / Media'
-                              : 'Vanilla'}
+                            {PROJECT_TYPE_LABELS[assignment.projectType] || 'Web (HTML/JS)'}
                           </span>
                           <span className="text-xs text-[var(--text-muted)]">
                             {assignment.totalMarks || 100} Marks
@@ -371,14 +446,16 @@ const ManageAssignmentsPage = () => {
                       </td>
                       <td className="px-5 py-4 text-xs">
                         <p className="font-medium">
-                          {new Date(assignment.dueDate).toLocaleString()}
+                          {formatDateTimeDisplay(assignment.dueDate)}
                         </p>
                         <span
                           className={`inline-block mt-0.5 text-[11px] font-semibold ${
                             isPastDue ? 'text-rose-600' : 'text-emerald-600'
                           }`}
                         >
-                          {isPastDue ? 'Past Due' : 'Active'}
+                          {isPastDue
+                            ? 'Past Due'
+                            : `Active · ${getDueRelativeLabel(assignment.dueDate)}`}
                         </span>
                       </td>
                       <td className="px-5 py-4 text-xs">
