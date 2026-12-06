@@ -97,6 +97,21 @@ function hydrateProjectWithScaffold(parsedFiles, projectType) {
   return parsedFiles;
 }
 
+function isNodeWorkspaceMap(filesObj = {}, projectType = '') {
+  if (projectType === 'react') return false;
+  if (projectType === 'node') return true;
+  if (!filesObj || typeof filesObj !== 'object') return false;
+  if (filesObj['server.js'] && !filesObj['index.html'] && !filesObj['src/App.jsx']) return true;
+  if (
+    filesObj['package.json']?.content &&
+    /"express"\s*:/.test(filesObj['package.json'].content) &&
+    !/"react"\s*:/.test(filesObj['package.json'].content)
+  ) {
+    return true;
+  }
+  return false;
+}
+
 function isReactWorkspaceMap(filesObj = {}, projectType = '') {
   if (projectType === 'node') return false;
   if (projectType === 'react') return true;
@@ -288,7 +303,10 @@ export default function WebIDE({
   }, [initialProjectData, readOnly, studentId, assignmentId, draftKey, projectType, starterTemplate]);
 
   const [files, setFiles] = useState(computedInitialFiles);
-  const isNodeProject = projectType === 'node';
+  const isNodeProject = useMemo(
+    () => isNodeWorkspaceMap(files, projectType),
+    [files, projectType]
+  );
   const isReactProject = useMemo(
     () => !isNodeProject && isReactWorkspaceMap(files, projectType),
     [isNodeProject, files, projectType]

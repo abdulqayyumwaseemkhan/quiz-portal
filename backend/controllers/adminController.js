@@ -1128,25 +1128,74 @@ const deleteTeacher = asyncHandler(async (req, res) => {
 // @desc    Get Practice Web IDE platform settings
 // @route   GET /api/admin/ide-settings
 const getIdeSettings = asyncHandler(async (req, res) => {
-  let settings = await PlatformSetting.findOne({ singletonKey: 'default' }).lean();
-  if (!settings) {
-    settings = { singletonKey: 'default', enableNodePracticeIde: false };
-  }
+  const settings = await PlatformSetting.findOne({ singletonKey: 'default' }).lean();
+  const enableHtmlPracticeIde = settings ? settings.enableHtmlPracticeIde !== false : true;
+  const enableReactPracticeIde = settings ? settings.enableReactPracticeIde !== false : true;
+  const enableNodePracticeIde = Boolean(settings?.enableNodePracticeIde);
+  const validStacks = ['vanilla', 'react', 'node'];
+  const defaultPracticeStack = validStacks.includes(settings?.defaultPracticeStack)
+    ? settings.defaultPracticeStack
+    : 'vanilla';
+
   res.json({
-    enableNodePracticeIde: Boolean(settings.enableNodePracticeIde),
-    updatedAt: settings.updatedAt || null,
+    enableHtmlPracticeIde,
+    enableReactPracticeIde,
+    enableNodePracticeIde,
+    defaultPracticeStack,
+    updatedAt: settings?.updatedAt || null,
   });
 });
 
-// @desc    Update Practice Web IDE platform settings (enable/disable Node.js & Express)
+// @desc    Update Practice Web IDE platform settings (HTML/CSS, React, Node+Express & default stack)
 // @route   PUT /api/admin/ide-settings
 const updateIdeSettings = asyncHandler(async (req, res) => {
-  const enableNodePracticeIde = Boolean(req.body.enableNodePracticeIde);
+  const existing = await PlatformSetting.findOne({ singletonKey: 'default' }).lean();
+
+  const enableHtmlPracticeIde =
+    req.body.enableHtmlPracticeIde !== undefined
+      ? Boolean(req.body.enableHtmlPracticeIde)
+      : existing
+      ? existing.enableHtmlPracticeIde !== false
+      : true;
+
+  const enableReactPracticeIde =
+    req.body.enableReactPracticeIde !== undefined
+      ? Boolean(req.body.enableReactPracticeIde)
+      : existing
+      ? existing.enableReactPracticeIde !== false
+      : true;
+
+  const enableNodePracticeIde =
+    req.body.enableNodePracticeIde !== undefined
+      ? Boolean(req.body.enableNodePracticeIde)
+      : Boolean(existing?.enableNodePracticeIde);
+
+  const validStacks = ['vanilla', 'react', 'node'];
+  let defaultPracticeStack = validStacks.includes(req.body.defaultPracticeStack)
+    ? req.body.defaultPracticeStack
+    : validStacks.includes(existing?.defaultPracticeStack)
+    ? existing.defaultPracticeStack
+    : 'vanilla';
+
+  const stackEnabledMap = {
+    vanilla: enableHtmlPracticeIde,
+    react: enableReactPracticeIde,
+    node: enableNodePracticeIde,
+  };
+
+  if (!stackEnabledMap[defaultPracticeStack]) {
+    defaultPracticeStack =
+      validStacks.find((s) => stackEnabledMap[s]) || defaultPracticeStack;
+  }
+
   const settings = await PlatformSetting.findOneAndUpdate(
     { singletonKey: 'default' },
     {
       $set: {
+        enableHtmlPracticeIde,
+        enableReactPracticeIde,
         enableNodePracticeIde,
+        defaultPracticeStack,
         updatedBy: req.admin?._id || null,
       },
     },
@@ -1154,11 +1203,12 @@ const updateIdeSettings = asyncHandler(async (req, res) => {
   );
 
   res.json({
+    enableHtmlPracticeIde: settings.enableHtmlPracticeIde !== false,
+    enableReactPracticeIde: settings.enableReactPracticeIde !== false,
     enableNodePracticeIde: Boolean(settings.enableNodePracticeIde),
+    defaultPracticeStack: settings.defaultPracticeStack || 'vanilla',
     updatedAt: settings.updatedAt,
-    message: enableNodePracticeIde
-      ? 'Node.js & Express Practice IDE enabled for students'
-      : 'Node.js & Express Practice IDE disabled for students',
+    message: 'Practice Web IDE settings updated for students',
   });
 });
 

@@ -8,9 +8,22 @@ const platformSettingSchema = new mongoose.Schema(
       unique: true,
       index: true,
     },
+    enableHtmlPracticeIde: {
+      type: Boolean,
+      default: true,
+    },
+    enableReactPracticeIde: {
+      type: Boolean,
+      default: true,
+    },
     enableNodePracticeIde: {
       type: Boolean,
       default: false,
+    },
+    defaultPracticeStack: {
+      type: String,
+      enum: ['vanilla', 'react', 'node'],
+      default: 'vanilla',
     },
     updatedBy: {
       type: mongoose.Schema.Types.ObjectId,

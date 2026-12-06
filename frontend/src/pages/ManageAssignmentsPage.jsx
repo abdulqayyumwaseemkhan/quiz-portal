@@ -244,6 +244,7 @@ const ManageAssignmentsPage = () => {
                   onChange={(e) => setFormData({ ...formData, projectType: e.target.value })}
                 >
                   <option value="react">React Project (Vite Web IDE / Live Vercel / GitHub / ZIP)</option>
+                  <option value="node">Node.js + Express Project (Express Web IDE / API / GitHub / ZIP)</option>
                   <option value="vanilla">Web Project (HTML/CSS/JS / Live / ZIP)</option>
                   <option value="document">General Document / Media</option>
                 </select>

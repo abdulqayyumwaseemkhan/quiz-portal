@@ -157,6 +157,7 @@ const getSubmissionsForAssignment = asyncHandler(async (req, res) => {
     ...s,
     maxMarks: assignmentTotal,
     assignmentTotalMarks: assignmentTotal,
+    assignmentProjectType: assignment.projectType || 'vanilla',
   }));
   res.json(synced);
 });

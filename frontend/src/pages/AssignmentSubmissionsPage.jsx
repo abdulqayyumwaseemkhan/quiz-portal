@@ -736,6 +736,7 @@ const AssignmentSubmissionsPage = () => {
                   <WebIDE
                     key={inspectingSub._id + (extractedProjectData ? '_extracted' : '')}
                     initialProjectData={extractedProjectData || inspectingSub.projectData}
+                    projectType={inspectingSub.assignmentProjectType || 'vanilla'}
                     readOnly={true}
                   />
                 </div>

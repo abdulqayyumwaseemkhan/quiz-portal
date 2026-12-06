@@ -24,6 +24,7 @@ import {
   FileSpreadsheet,
   Server,
   Code2,
+  Layers,
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import toast from 'react-hot-toast';
@@ -47,8 +48,15 @@ const AdminDashboard = () => {
   const [studentsData, setStudentsData] = useState(cached?.studentsData || []);
   const [resultsData, setResultsData] = useState(cached?.resultsData || []);
   const [meta, setMeta] = useState(cached?.meta || { campuses: [], batches: [] });
-  const [nodeIdeEnabled, setNodeIdeEnabled] = useState(Boolean(cached?.nodeIdeEnabled));
-  const [togglingNodeIde, setTogglingNodeIde] = useState(false);
+  const [ideSettings, setIdeSettings] = useState(
+    cached?.ideSettings || {
+      enableHtmlPracticeIde: true,
+      enableReactPracticeIde: true,
+      enableNodePracticeIde: false,
+      defaultPracticeStack: 'vanilla',
+    }
+  );
+  const [updatingIdeKey, setUpdatingIdeKey] = useState('');
   const [loading, setLoading] = useState(!cached);
 
   // Duplicate quiz modal state
@@ -68,7 +76,14 @@ const AdminDashboard = () => {
           API.get('/lectures').catch(() => ({ data: [] })),
           API.get('/attendance/sessions').catch(() => ({ data: [] })),
           API.get('/assignments').catch(() => ({ data: [] })),
-          API.get('/admin/ide-settings').catch(() => ({ data: { enableNodePracticeIde: false } })),
+          API.get('/admin/ide-settings').catch(() => ({
+            data: {
+              enableHtmlPracticeIde: true,
+              enableReactPracticeIde: true,
+              enableNodePracticeIde: false,
+              defaultPracticeStack: 'vanilla',
+            },
+          })),
         ]);
 
       const newStats = {
@@ -85,14 +100,19 @@ const AdminDashboard = () => {
         batches: metaRes.data.batches || [],
       };
 
-      const enabledNode = Boolean(ideRes?.data?.enableNodePracticeIde);
+      const nextIdeSettings = {
+        enableHtmlPracticeIde: ideRes?.data?.enableHtmlPracticeIde !== false,
+        enableReactPracticeIde: ideRes?.data?.enableReactPracticeIde !== false,
+        enableNodePracticeIde: Boolean(ideRes?.data?.enableNodePracticeIde),
+        defaultPracticeStack: ideRes?.data?.defaultPracticeStack || 'vanilla',
+      };
 
       setQuizzes(quizRes.data);
       setResultsData(resultRes.data);
       setStudentsData(studentRes.data);
       setMeta(newMeta);
       setStats(newStats);
-      setNodeIdeEnabled(enabledNode);
+      setIdeSettings(nextIdeSettings);
 
       clientCache.set('admin_dashboard', {
         quizzes: quizRes.data,
@@ -100,7 +120,7 @@ const AdminDashboard = () => {
         studentsData: studentRes.data,
         meta: newMeta,
         stats: newStats,
-        nodeIdeEnabled: enabledNode,
+        ideSettings: nextIdeSettings,
       });
     } catch {
       if (!silent) toast.error('Failed to load dashboard data');
@@ -122,26 +142,29 @@ const AdminDashboard = () => {
     'STUDENT_DELETED',
   ]);
 
-  const handleToggleNodePracticeIde = async () => {
-    const nextValue = !nodeIdeEnabled;
-    setTogglingNodeIde(true);
+  const handleUpdateIdeSettings = async (patch, keyName = 'ide') => {
+    setUpdatingIdeKey(keyName);
     try {
-      const { data } = await API.put('/admin/ide-settings', {
-        enableNodePracticeIde: nextValue,
-      });
-      const updatedFlag = Boolean(data.enableNodePracticeIde);
-      setNodeIdeEnabled(updatedFlag);
-      clientCache.set('practice_ide_settings', { enableNodePracticeIde: updatedFlag });
+      const payload = { ...ideSettings, ...patch };
+      const { data } = await API.put('/admin/ide-settings', payload);
+      const normalized = {
+        enableHtmlPracticeIde: data.enableHtmlPracticeIde !== false,
+        enableReactPracticeIde: data.enableReactPracticeIde !== false,
+        enableNodePracticeIde: Boolean(data.enableNodePracticeIde),
+        defaultPracticeStack: data.defaultPracticeStack || 'vanilla',
+      };
+      setIdeSettings(normalized);
+      clientCache.set('practice_ide_settings', normalized);
       const prevDash = clientCache.get('admin_dashboard');
       if (prevDash) {
-        clientCache.set('admin_dashboard', { ...prevDash, nodeIdeEnabled: updatedFlag });
+        clientCache.set('admin_dashboard', { ...prevDash, ideSettings: normalized });
       }
-      broadcastLiveUpdate('IDE_SETTINGS_UPDATED', { enableNodePracticeIde: updatedFlag });
-      toast.success(data.message || 'Practice IDE setting updated');
+      broadcastLiveUpdate('IDE_SETTINGS_UPDATED', normalized);
+      toast.success(data.message || 'Practice IDE settings updated');
     } catch (error) {
-      toast.error(error.response?.data?.message || 'Failed to update IDE setting');
+      toast.error(error.response?.data?.message || 'Failed to update IDE settings');
     } finally {
-      setTogglingNodeIde(false);
+      setUpdatingIdeKey('');
     }
   };
 
@@ -290,57 +313,215 @@ const AdminDashboard = () => {
           <StatCard title="Assignments" value={stats.totalAssignments} icon={FileArchive} />
         </div>
 
-        {/* Practice Web IDE Environment Control */}
-        <div className="card p-4 sm:p-5 mb-8 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div className="flex items-start gap-3.5">
-            <div className="p-2.5 rounded-xl bg-[var(--accent-subtle)] text-[var(--accent)] shrink-0">
-              <Server size={20} />
-            </div>
+        {/* Practice Web IDE — Preparation Lab Controls */}
+        <div className="card p-4 sm:p-5 mb-8 space-y-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3.5 border-b border-[var(--border)]">
             <div>
-              <div className="flex flex-wrap items-center gap-2">
-                <h2 className="text-sm sm:text-base font-bold text-[var(--text-primary)]">
-                  Practice Web IDE — Node.js &amp; Express Lab
-                </h2>
+              <h2 className="text-sm sm:text-base font-bold text-[var(--text-primary)] flex items-center gap-2">
+                <Code2 size={18} className="text-[var(--accent)]" />
+                <span>Practice Web IDE — Student Preparation Environments</span>
+              </h2>
+              <p className="text-xs text-[var(--text-secondary)] mt-0.5">
+                Allow or restrict HTML/CSS, React (Vite), and Node.js + Express practice labs for students, and choose which stack opens by default.
+              </p>
+            </div>
+
+            <div className="flex items-center gap-2 shrink-0">
+              <label className="text-xs font-semibold text-[var(--text-secondary)] whitespace-nowrap">
+                Default IDE Stack:
+              </label>
+              <select
+                value={ideSettings.defaultPracticeStack}
+                disabled={Boolean(updatingIdeKey)}
+                onChange={(e) =>
+                  handleUpdateIdeSettings(
+                    { defaultPracticeStack: e.target.value },
+                    'defaultStack'
+                  )
+                }
+                className="input-field py-1.5 px-2.5 text-xs w-auto min-w-[155px]"
+              >
+                <option value="vanilla" disabled={!ideSettings.enableHtmlPracticeIde}>
+                  HTML / CSS / JS
+                </option>
+                <option value="react" disabled={!ideSettings.enableReactPracticeIde}>
+                  React (Vite)
+                </option>
+                <option value="node" disabled={!ideSettings.enableNodePracticeIde}>
+                  Node.js + Express
+                </option>
+              </select>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5">
+            {/* HTML / CSS / JS Lab */}
+            <div className="p-3.5 rounded-xl border border-[var(--border)] bg-[var(--bg-primary)] flex flex-col justify-between gap-3">
+              <div className="flex items-start justify-between gap-2">
+                <div className="flex items-center gap-2.5">
+                  <div className="p-2 rounded-lg bg-[var(--accent-subtle)] text-[var(--accent)]">
+                    <Code2 size={17} />
+                  </div>
+                  <div>
+                    <h3 className="text-xs sm:text-sm font-bold">HTML, CSS &amp; JS</h3>
+                    <p className="text-[11px] text-[var(--text-secondary)]">
+                      Frontend fundamentals &amp; DOM
+                    </p>
+                  </div>
+                </div>
                 <span
-                  className={`text-[11px] font-bold px-2 py-0.5 rounded-full ${
-                    nodeIdeEnabled
+                  className={`text-[10px] font-bold px-2 py-0.5 rounded-full shrink-0 ${
+                    ideSettings.enableHtmlPracticeIde
                       ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400'
                       : 'bg-amber-500/15 text-amber-600 dark:text-amber-400'
                   }`}
                 >
-                  {nodeIdeEnabled ? 'Live for Students' : 'Disabled for Students'}
+                  {ideSettings.enableHtmlPracticeIde ? 'Allowed' : 'Disabled'}
                 </span>
               </div>
-              <p className="text-xs text-[var(--text-secondary)] mt-1 leading-relaxed">
-                HTML/CSS &amp; React (Vite) practice modes are active. Toggle Node.js + Express ON whenever your batch begins backend training.
-              </p>
-            </div>
-          </div>
 
-          <div className="flex flex-wrap items-center gap-2.5 shrink-0">
-            <Link
-              to="/practice-ide?stack=node&adminPreview=1"
-              className="btn-secondary text-xs py-2 px-3.5 flex items-center gap-1.5"
-            >
-              <Code2 size={14} />
-              <span>Preview Lab</span>
-            </Link>
-            <button
-              type="button"
-              disabled={togglingNodeIde}
-              onClick={handleToggleNodePracticeIde}
-              className={`text-xs font-bold py-2 px-4 rounded-lg transition-colors cursor-pointer disabled:opacity-50 ${
-                nodeIdeEnabled
-                  ? 'bg-rose-500/15 text-rose-600 dark:text-rose-400 hover:bg-rose-500/25 border border-rose-500/30'
-                  : 'btn-primary'
-              }`}
-            >
-              {togglingNodeIde
-                ? 'Updating...'
-                : nodeIdeEnabled
-                ? 'Disable for Students'
-                : 'Enable Node.js for Students'}
-            </button>
+              <div className="flex items-center justify-between gap-2 pt-2 border-t border-[var(--border)]">
+                <Link
+                  to="/practice-ide?stack=vanilla&adminPreview=1"
+                  className="btn-secondary text-xs py-1.5 px-3 flex items-center gap-1.5"
+                >
+                  <Eye size={13} /> Preview
+                </Link>
+                <button
+                  type="button"
+                  disabled={updatingIdeKey === 'html'}
+                  onClick={() =>
+                    handleUpdateIdeSettings(
+                      { enableHtmlPracticeIde: !ideSettings.enableHtmlPracticeIde },
+                      'html'
+                    )
+                  }
+                  className={`text-xs font-semibold py-1.5 px-3 rounded-lg transition-colors cursor-pointer disabled:opacity-50 ${
+                    ideSettings.enableHtmlPracticeIde
+                      ? 'bg-rose-500/15 text-rose-600 dark:text-rose-400 hover:bg-rose-500/25 border border-rose-500/30'
+                      : 'btn-primary'
+                  }`}
+                >
+                  {updatingIdeKey === 'html'
+                    ? 'Saving...'
+                    : ideSettings.enableHtmlPracticeIde
+                    ? 'Disable'
+                    : 'Allow HTML/CSS'}
+                </button>
+              </div>
+            </div>
+
+            {/* React (Vite) Preparation Lab */}
+            <div className="p-3.5 rounded-xl border border-[var(--border)] bg-[var(--bg-primary)] flex flex-col justify-between gap-3">
+              <div className="flex items-start justify-between gap-2">
+                <div className="flex items-center gap-2.5">
+                  <div className="p-2 rounded-lg bg-[var(--accent-subtle)] text-[var(--accent)]">
+                    <Layers size={17} />
+                  </div>
+                  <div>
+                    <h3 className="text-xs sm:text-sm font-bold">React (Vite) Prep</h3>
+                    <p className="text-[11px] text-[var(--text-secondary)]">
+                      Components, Hooks &amp; ES7+ snippets
+                    </p>
+                  </div>
+                </div>
+                <span
+                  className={`text-[10px] font-bold px-2 py-0.5 rounded-full shrink-0 ${
+                    ideSettings.enableReactPracticeIde
+                      ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400'
+                      : 'bg-amber-500/15 text-amber-600 dark:text-amber-400'
+                  }`}
+                >
+                  {ideSettings.enableReactPracticeIde ? 'Allowed' : 'Disabled'}
+                </span>
+              </div>
+
+              <div className="flex items-center justify-between gap-2 pt-2 border-t border-[var(--border)]">
+                <Link
+                  to="/practice-ide?stack=react&adminPreview=1"
+                  className="btn-secondary text-xs py-1.5 px-3 flex items-center gap-1.5"
+                >
+                  <Eye size={13} /> Preview
+                </Link>
+                <button
+                  type="button"
+                  disabled={updatingIdeKey === 'react'}
+                  onClick={() =>
+                    handleUpdateIdeSettings(
+                      { enableReactPracticeIde: !ideSettings.enableReactPracticeIde },
+                      'react'
+                    )
+                  }
+                  className={`text-xs font-semibold py-1.5 px-3 rounded-lg transition-colors cursor-pointer disabled:opacity-50 ${
+                    ideSettings.enableReactPracticeIde
+                      ? 'bg-rose-500/15 text-rose-600 dark:text-rose-400 hover:bg-rose-500/25 border border-rose-500/30'
+                      : 'btn-primary'
+                  }`}
+                >
+                  {updatingIdeKey === 'react'
+                    ? 'Saving...'
+                    : ideSettings.enableReactPracticeIde
+                    ? 'Disable'
+                    : 'Allow React'}
+                </button>
+              </div>
+            </div>
+
+            {/* Node.js + Express Preparation Lab */}
+            <div className="p-3.5 rounded-xl border border-[var(--border)] bg-[var(--bg-primary)] flex flex-col justify-between gap-3">
+              <div className="flex items-start justify-between gap-2">
+                <div className="flex items-center gap-2.5">
+                  <div className="p-2 rounded-lg bg-[var(--accent-subtle)] text-[var(--accent)]">
+                    <Server size={17} />
+                  </div>
+                  <div>
+                    <h3 className="text-xs sm:text-sm font-bold">Node.js + Express Prep</h3>
+                    <p className="text-[11px] text-[var(--text-secondary)]">
+                      REST API routes, middleware &amp; tester
+                    </p>
+                  </div>
+                </div>
+                <span
+                  className={`text-[10px] font-bold px-2 py-0.5 rounded-full shrink-0 ${
+                    ideSettings.enableNodePracticeIde
+                      ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400'
+                      : 'bg-amber-500/15 text-amber-600 dark:text-amber-400'
+                  }`}
+                >
+                  {ideSettings.enableNodePracticeIde ? 'Allowed' : 'Disabled'}
+                </span>
+              </div>
+
+              <div className="flex items-center justify-between gap-2 pt-2 border-t border-[var(--border)]">
+                <Link
+                  to="/practice-ide?stack=node&adminPreview=1"
+                  className="btn-secondary text-xs py-1.5 px-3 flex items-center gap-1.5"
+                >
+                  <Eye size={13} /> Preview
+                </Link>
+                <button
+                  type="button"
+                  disabled={updatingIdeKey === 'node'}
+                  onClick={() =>
+                    handleUpdateIdeSettings(
+                      { enableNodePracticeIde: !ideSettings.enableNodePracticeIde },
+                      'node'
+                    )
+                  }
+                  className={`text-xs font-semibold py-1.5 px-3 rounded-lg transition-colors cursor-pointer disabled:opacity-50 ${
+                    ideSettings.enableNodePracticeIde
+                      ? 'bg-rose-500/15 text-rose-600 dark:text-rose-400 hover:bg-rose-500/25 border border-rose-500/30'
+                      : 'btn-primary'
+                  }`}
+                >
+                  {updatingIdeKey === 'node'
+                    ? 'Saving...'
+                    : ideSettings.enableNodePracticeIde
+                    ? 'Disable'
+                    : 'Allow Node.js'}
+                </button>
+              </div>
+            </div>
           </div>
         </div>
 
