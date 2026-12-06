@@ -12,6 +12,7 @@ const TEXT_EXTENSIONS = {
   jsx: 'javascript',
   ts: 'javascript',
   tsx: 'javascript',
+  py: 'python',
   json: 'json',
   txt: 'plaintext',
   md: 'markdown',
@@ -25,6 +26,7 @@ const SPECIAL_TEXT_FILENAMES = new Set([
   '.env.example',
   '.prettierrc',
   '.eslintrc',
+  'requirements.txt',
 ]);
 
 const IMAGE_EXTENSIONS = new Set(['png', 'jpg', 'jpeg', 'webp', 'gif', 'ico']);
@@ -34,6 +36,10 @@ const IGNORED_PATH_SEGMENTS = [
   '__MACOSX/',
   '.DS_Store',
   'node_modules/',
+  '.venv/',
+  'venv/',
+  '__pycache__/',
+  '.pytest_cache/',
   '.git/',
   '.next/',
   '.vite/',
@@ -165,13 +171,19 @@ function stripCommonWrapperFolders(paths = []) {
   const PROTECTED_ROOT_DIRS = new Set([
     'src',
     'public',
+    'frontend',
+    'backend',
+    'client',
+    'server',
     'components',
     'pages',
     'assets',
     'styles',
     'routes',
     'controllers',
+    'models',
     'middleware',
+    'utils',
   ]);
 
   let currentPrefix = '';
@@ -242,8 +254,8 @@ export async function extractZipToProjectFiles(zipData) {
     }
   }
 
-  // Ensure a root index.html exists for rendering (supports Create React App `public/index.html` too!)
-  if (!filesObj['index.html']) {
+  // Ensure a root index.html exists for single-folder web/CRA apps (skip if dual-folder MERN frontend/index.html or pure Python/Node)
+  if (!filesObj['index.html'] && !filesObj['frontend/index.html']) {
     const craHtmlKey =
       filesObj['public/index.html']
         ? 'public/index.html'

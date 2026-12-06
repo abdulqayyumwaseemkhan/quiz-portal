@@ -489,7 +489,7 @@ const AssignmentCard = ({ assignment, student, setIdeAssignment, onSubmitted }) 
               ? '.pptx,.ppt,.pdf'
               : categoryKey === 'video'
               ? 'video/mp4,video/webm'
-              : '.zip,.pdf,.doc,.docx,.ppt,.pptx'
+              : '.zip,.py,.ipynb,.pdf,.doc,.docx,.ppt,.pptx'
           }
           onChange={handleFileSelect}
           disabled={uploading || optimizingZip}

@@ -1132,7 +1132,9 @@ const getIdeSettings = asyncHandler(async (req, res) => {
   const enableHtmlPracticeIde = settings ? settings.enableHtmlPracticeIde !== false : true;
   const enableReactPracticeIde = settings ? settings.enableReactPracticeIde !== false : true;
   const enableNodePracticeIde = Boolean(settings?.enableNodePracticeIde);
-  const validStacks = ['vanilla', 'react', 'node'];
+  const enablePythonPracticeIde = Boolean(settings?.enablePythonPracticeIde);
+  const enableMernPracticeIde = Boolean(settings?.enableMernPracticeIde);
+  const validStacks = ['vanilla', 'react', 'node', 'python', 'mern'];
   const defaultPracticeStack = validStacks.includes(settings?.defaultPracticeStack)
     ? settings.defaultPracticeStack
     : 'vanilla';
@@ -1141,12 +1143,14 @@ const getIdeSettings = asyncHandler(async (req, res) => {
     enableHtmlPracticeIde,
     enableReactPracticeIde,
     enableNodePracticeIde,
+    enablePythonPracticeIde,
+    enableMernPracticeIde,
     defaultPracticeStack,
     updatedAt: settings?.updatedAt || null,
   });
 });
 
-// @desc    Update Practice Web IDE platform settings (HTML/CSS, React, Node+Express & default stack)
+// @desc    Update Practice Web IDE platform settings (HTML/CSS, React, Node+Express, Python, MERN & default stack)
 // @route   PUT /api/admin/ide-settings
 const updateIdeSettings = asyncHandler(async (req, res) => {
   const existing = await PlatformSetting.findOne({ singletonKey: 'default' }).lean();
@@ -1170,7 +1174,17 @@ const updateIdeSettings = asyncHandler(async (req, res) => {
       ? Boolean(req.body.enableNodePracticeIde)
       : Boolean(existing?.enableNodePracticeIde);
 
-  const validStacks = ['vanilla', 'react', 'node'];
+  const enablePythonPracticeIde =
+    req.body.enablePythonPracticeIde !== undefined
+      ? Boolean(req.body.enablePythonPracticeIde)
+      : Boolean(existing?.enablePythonPracticeIde);
+
+  const enableMernPracticeIde =
+    req.body.enableMernPracticeIde !== undefined
+      ? Boolean(req.body.enableMernPracticeIde)
+      : Boolean(existing?.enableMernPracticeIde);
+
+  const validStacks = ['vanilla', 'react', 'node', 'python', 'mern'];
   let defaultPracticeStack = validStacks.includes(req.body.defaultPracticeStack)
     ? req.body.defaultPracticeStack
     : validStacks.includes(existing?.defaultPracticeStack)
@@ -1181,6 +1195,8 @@ const updateIdeSettings = asyncHandler(async (req, res) => {
     vanilla: enableHtmlPracticeIde,
     react: enableReactPracticeIde,
     node: enableNodePracticeIde,
+    python: enablePythonPracticeIde,
+    mern: enableMernPracticeIde,
   };
 
   if (!stackEnabledMap[defaultPracticeStack]) {
@@ -1195,6 +1211,8 @@ const updateIdeSettings = asyncHandler(async (req, res) => {
         enableHtmlPracticeIde,
         enableReactPracticeIde,
         enableNodePracticeIde,
+        enablePythonPracticeIde,
+        enableMernPracticeIde,
         defaultPracticeStack,
         updatedBy: req.admin?._id || null,
       },
@@ -1206,6 +1224,8 @@ const updateIdeSettings = asyncHandler(async (req, res) => {
     enableHtmlPracticeIde: settings.enableHtmlPracticeIde !== false,
     enableReactPracticeIde: settings.enableReactPracticeIde !== false,
     enableNodePracticeIde: Boolean(settings.enableNodePracticeIde),
+    enablePythonPracticeIde: Boolean(settings.enablePythonPracticeIde),
+    enableMernPracticeIde: Boolean(settings.enableMernPracticeIde),
     defaultPracticeStack: settings.defaultPracticeStack || 'vanilla',
     updatedAt: settings.updatedAt,
     message: 'Practice Web IDE settings updated for students',

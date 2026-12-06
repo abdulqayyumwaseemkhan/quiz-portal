@@ -20,9 +20,17 @@ const platformSettingSchema = new mongoose.Schema(
       type: Boolean,
       default: false,
     },
+    enablePythonPracticeIde: {
+      type: Boolean,
+      default: false,
+    },
+    enableMernPracticeIde: {
+      type: Boolean,
+      default: false,
+    },
     defaultPracticeStack: {
       type: String,
-      enum: ['vanilla', 'react', 'node'],
+      enum: ['vanilla', 'react', 'node', 'python', 'mern'],
       default: 'vanilla',
     },
     updatedBy: {

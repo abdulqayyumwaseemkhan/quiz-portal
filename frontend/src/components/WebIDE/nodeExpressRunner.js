@@ -1,7 +1,9 @@
-// Safe 100% Client-Side Node.js + Express Simulator for Practice Web IDE
+// Safe 100% Client-Side Node.js + Express + Mongoose Simulator for Practice & MERN Web IDE
 // Never executes code on the production backend — runs entirely in browser memory!
-// Supports express(), express.Router(), app.use(), GET/POST/PUT/PATCH/DELETE, req.params, req.query, req.body,
-// middleware chains (next), cors(), dotenv, CommonJS require/module.exports AND ES import/export!
+// Supports express(), express.Router(), mongoose (Schema, Model, CRUD), bcryptjs, jsonwebtoken,
+// cors(), dotenv, CommonJS require/module.exports AND ES import/export!
+
+import { createMongooseInstance } from './mongooseSandbox';
 
 function normalizeNodePath(parts) {
   const stack = [];
@@ -83,7 +85,8 @@ function transpileEsmIfNeeded(code = '') {
   return out;
 }
 
-export function createExpressSandbox(files = {}, onLog = () => {}) {
+export function createExpressSandbox(files = {}, onLog = () => {}, options = {}) {
+  const { dbKey = 'default', onMongoMutate = () => {} } = options || {};
   const logs = [];
   const pushLog = (level, ...args) => {
     const text = args
@@ -111,7 +114,10 @@ export function createExpressSandbox(files = {}, onLog = () => {}) {
     error: (...a) => pushLog('error', ...a),
   };
 
-  const envVars = parseDotEnv(files['.env']?.content || '');
+  const combinedEnvRaw = [files['.env']?.content, files['backend/.env']?.content]
+    .filter(Boolean)
+    .join('\n');
+  const envVars = parseDotEnv(combinedEnvRaw);
   const processShim = {
     env: envVars,
     cwd: () => '/workspace',
@@ -120,9 +126,11 @@ export function createExpressSandbox(files = {}, onLog = () => {}) {
 
   const vfs = {};
   Object.entries(files).forEach(([rawPath, fileObj]) => {
-    if (!fileObj || fileObj.isImage) return;
+    if (!fileObj || fileObj.isImage || fileObj.isFolderKeep) return;
     const norm = '/' + rawPath.replace(/^\/+/, '');
-    if (norm.startsWith('/node_modules/')) return;
+    if (norm.startsWith('/node_modules/') || norm.startsWith('/backend/node_modules/') || norm.startsWith('/frontend/')) {
+      return;
+    }
     vfs[norm] = fileObj.content || '';
   });
 
@@ -201,8 +209,104 @@ export function createExpressSandbox(files = {}, onLog = () => {}) {
   expressShim.urlencoded = () => (req, _res, next) => next();
   expressShim.static = () => (_req, _res, next) => next();
 
+  const { mongooseShim, inspector: mongoInspector } = createMongooseInstance({
+    dbKey,
+    onLog: pushLog,
+    onMutate: onMongoMutate,
+  });
+
+  // Lightweight browser-safe bcryptjs & jsonwebtoken shims for MERN Auth practice
+  function simpleHash(str, salt = 's10') {
+    let h1 = 0xdeadbeef ^ str.length;
+    let h2 = 0x41c6ce57 ^ str.length;
+    const input = `${salt}:${str}`;
+    for (let i = 0; i < input.length; i++) {
+      const ch = input.charCodeAt(i);
+      h1 = Math.imul(h1 ^ ch, 2654435761);
+      h2 = Math.imul(h2 ^ ch, 1597334677);
+    }
+    h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+    h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+    const hex = (h1 >>> 0).toString(16).padStart(8, '0') + (h2 >>> 0).toString(16).padStart(8, '0');
+    return `$2a$10$${salt.padEnd(8, 'x').slice(0, 8)}$${hex}`;
+  }
+
+  const bcryptShim = {
+    genSaltSync: (rounds = 10) => `s${rounds}_${Math.random().toString(36).slice(2, 8)}`,
+    genSalt: async (rounds = 10) => bcryptShim.genSaltSync(rounds),
+    hashSync: (plain, saltOrRounds = 10) => {
+      const salt =
+        typeof saltOrRounds === 'string'
+          ? saltOrRounds.slice(0, 8)
+          : bcryptShim.genSaltSync(saltOrRounds);
+      return simpleHash(String(plain), salt);
+    },
+    hash: async (plain, saltOrRounds = 10) => bcryptShim.hashSync(plain, saltOrRounds),
+    compareSync: (plain, hashed = '') => {
+      const parts = String(hashed).split('$');
+      const salt = parts[3] || 's10xxxxx';
+      return simpleHash(String(plain), salt) === hashed;
+    },
+    compare: async (plain, hashed = '') => bcryptShim.compareSync(plain, hashed),
+  };
+
+  const b64UrlEncode = (str) =>
+    btoa(unescape(encodeURIComponent(str)))
+      .replace(/\+/g, '-')
+      .replace(/\//g, '_')
+      .replace(/=+$/, '');
+
+  const b64UrlDecode = (str) => {
+    const padded = str.replace(/-/g, '+').replace(/_/g, '/');
+    return decodeURIComponent(escape(atob(padded)));
+  };
+
+  const jwtShim = {
+    sign: (payload = {}, secret = 'dev_secret', opts = {}) => {
+      const header = b64UrlEncode(JSON.stringify({ alg: 'HS256', typ: 'JWT' }));
+      const nowSec = Math.floor(Date.now() / 1000);
+      const claims = { ...payload, iat: nowSec };
+      if (opts.expiresIn) {
+        const expMatch = String(opts.expiresIn).match(/^(\d+)([smhd])?$/i);
+        if (expMatch) {
+          const val = Number(expMatch[1]);
+          const unit = (expMatch[2] || 's').toLowerCase();
+          const mult = unit === 'd' ? 86400 : unit === 'h' ? 3600 : unit === 'm' ? 60 : 1;
+          claims.exp = nowSec + val * mult;
+        }
+      }
+      const body = b64UrlEncode(JSON.stringify(claims));
+      const sig = b64UrlEncode(simpleHash(`${header}.${body}`, String(secret)).slice(-16));
+      return `${header}.${body}.${sig}`;
+    },
+    verify: (token, secret = 'dev_secret') => {
+      const parts = String(token || '').split('.');
+      if (parts.length !== 3) throw new Error('jwt malformed');
+      const [header, body, sig] = parts;
+      const expected = b64UrlEncode(simpleHash(`${header}.${body}`, String(secret)).slice(-16));
+      if (sig !== expected) throw new Error('invalid signature');
+      const decoded = JSON.parse(b64UrlDecode(body));
+      if (decoded.exp && Math.floor(Date.now() / 1000) > decoded.exp) {
+        throw new Error('jwt expired');
+      }
+      return decoded;
+    },
+    decode: (token) => {
+      try {
+        const parts = String(token || '').split('.');
+        return parts.length >= 2 ? JSON.parse(b64UrlDecode(parts[1])) : null;
+      } catch {
+        return null;
+      }
+    },
+  };
+
   const builtins = {
     express: expressShim,
+    mongoose: mongooseShim,
+    bcryptjs: bcryptShim,
+    bcrypt: bcryptShim,
+    jsonwebtoken: jwtShim,
     cors: () => (_req, res, next) => {
       res.set('Access-Control-Allow-Origin', '*');
       next();
@@ -226,6 +330,12 @@ export function createExpressSandbox(files = {}, onLog = () => {}) {
           ? crypto.randomUUID()
           : 'uuid-' + Math.random().toString(36).slice(2, 11),
     },
+    uuid: {
+      v4: () =>
+        typeof crypto !== 'undefined' && crypto.randomUUID
+          ? crypto.randomUUID()
+          : 'uuid-' + Math.random().toString(36).slice(2, 11),
+    },
   };
 
   const moduleCache = {};
@@ -234,7 +344,7 @@ export function createExpressSandbox(files = {}, onLog = () => {}) {
     if (builtins[request]) return { builtin: true, id: request };
     if (!request.startsWith('./') && !request.startsWith('../') && !request.startsWith('/')) {
       throw new Error(
-        `Package "${request}" is not installed in browser sandbox. Built-in packages: express, cors, dotenv, path, crypto.`
+        `Package "${request}" is not installed in browser sandbox. Built-in packages: express, mongoose, cors, dotenv, bcryptjs, jsonwebtoken, uuid, path, crypto.`
       );
     }
 
@@ -300,13 +410,21 @@ export function createExpressSandbox(files = {}, onLog = () => {}) {
     return mod.exports;
   }
 
-  // Boot entry file (server.js / index.js / app.js)
-  const entryCandidates = ['/server.js', '/index.js', '/app.js', '/src/server.js'];
+  // Boot entry file (supports both MERN backend/server.js and standalone server.js)
+  const entryCandidates = [
+    '/backend/server.js',
+    '/backend/index.js',
+    '/backend/app.js',
+    '/server.js',
+    '/index.js',
+    '/app.js',
+    '/src/server.js',
+  ];
   const entry = entryCandidates.find((c) => Object.prototype.hasOwnProperty.call(vfs, c));
 
   let bootError = null;
   if (!entry) {
-    bootError = 'Entry file not found. Create a server.js file to start your Express server.';
+    bootError = 'Entry file not found. Create server.js (or backend/server.js) to start your Express server.';
     pushLog('error', bootError);
   } else {
     try {
@@ -535,5 +653,6 @@ export function createExpressSandbox(files = {}, onLog = () => {}) {
     routes: collectRoutes(activeApp),
     logs,
     dispatchRequest,
+    mongoInspector,
   };
 }

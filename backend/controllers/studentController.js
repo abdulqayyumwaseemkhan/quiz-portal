@@ -813,11 +813,13 @@ const getStudentDashboard = asyncHandler(async (req, res) => {
 // @route   GET /api/student/ide-settings
 const getStudentIdeSettings = asyncHandler(async (req, res) => {
   const settings = await PlatformSetting.findOne({ singletonKey: 'default' }).lean();
-  const validStacks = ['vanilla', 'react', 'node'];
+  const validStacks = ['vanilla', 'react', 'node', 'python', 'mern'];
   res.json({
     enableHtmlPracticeIde: settings ? settings.enableHtmlPracticeIde !== false : true,
     enableReactPracticeIde: settings ? settings.enableReactPracticeIde !== false : true,
     enableNodePracticeIde: Boolean(settings?.enableNodePracticeIde),
+    enablePythonPracticeIde: Boolean(settings?.enablePythonPracticeIde),
+    enableMernPracticeIde: Boolean(settings?.enableMernPracticeIde),
     defaultPracticeStack: validStacks.includes(settings?.defaultPracticeStack)
       ? settings.defaultPracticeStack
       : 'vanilla',

@@ -51,13 +51,48 @@ export function getPrettierParserForFile(filePath = '', fallbackLanguage = '') {
   ) {
     return 'babel';
   }
+  if (ext === 'py' || fallbackLanguage === 'python') {
+    return 'python';
+  }
   return null;
+}
+
+function formatPythonSource(code = '') {
+  const lines = String(code).replace(/\r\n/g, '\n').split('\n');
+  const cleaned = lines.map((ln) => ln.replace(/\t/g, '    ').replace(/[ \t]+$/, ''));
+
+  // Collapse 4+ consecutive blank lines down to at most 2 blank lines (PEP 8)
+  const collapsed = [];
+  let blankRun = 0;
+  for (const ln of cleaned) {
+    if (ln === '') {
+      blankRun++;
+      if (blankRun <= 2) collapsed.push(ln);
+    } else {
+      blankRun = 0;
+      collapsed.push(ln);
+    }
+  }
+
+  while (collapsed.length > 0 && collapsed[collapsed.length - 1] === '') {
+    collapsed.pop();
+  }
+  return collapsed.join('\n') + '\n';
 }
 
 export async function formatCodeWithPrettier(code = '', filePath = '', language = '') {
   const parser = getPrettierParserForFile(filePath, language);
   if (!parser) {
     return { formatted: code, changed: false, unsupported: true };
+  }
+
+  if (parser === 'python') {
+    const formattedPy = formatPythonSource(code);
+    return {
+      formatted: formattedPy,
+      changed: formattedPy !== code,
+      unsupported: false,
+    };
   }
 
   const { format, plugins } = await loadPrettierBundle();
@@ -88,7 +123,7 @@ export function registerPrettierFormatterWithMonaco(monaco) {
   if (formattingProvidersRegistered || !monaco?.languages) return;
   formattingProvidersRegistered = true;
 
-  const targetLanguages = ['javascript', 'typescript', 'html', 'css', 'json', 'markdown'];
+  const targetLanguages = ['javascript', 'typescript', 'html', 'css', 'json', 'markdown', 'python'];
 
   targetLanguages.forEach((lang) => {
     monaco.languages.registerDocumentFormattingEditProvider(lang, {

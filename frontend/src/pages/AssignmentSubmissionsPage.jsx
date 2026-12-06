@@ -45,6 +45,7 @@ import {
   extractGitHubRepoToProjectFiles,
   hasCachedExtraction,
   getCachedExtraction,
+  setCachedExtraction,
 } from '../utils/zipAndRepoExtractor';
 
 const formatBytes = (bytes, decimals = 1) => {
@@ -92,6 +93,14 @@ function isZipSubmission(sub) {
   return (
     sub.fileUrl.toLowerCase().includes('.zip') ||
     Boolean(sub.originalFileName && sub.originalFileName.toLowerCase().endsWith('.zip'))
+  );
+}
+
+function isPythonFileSubmission(sub) {
+  if (!sub?.fileUrl) return false;
+  return (
+    sub.fileUrl.toLowerCase().endsWith('.py') ||
+    Boolean(sub.originalFileName && sub.originalFileName.toLowerCase().endsWith('.py'))
   );
 }
 
@@ -304,6 +313,37 @@ const AssignmentSubmissionsPage = () => {
 
   const activeExtractTargetRef = useRef(null);
 
+  const handleLoadPythonFileSubmission = async (fileUrl, originalName = 'main.py') => {
+    if (!fileUrl) return;
+    activeExtractTargetRef.current = fileUrl;
+    setExtractingSource(true);
+    const toastId = toast.loading('Loading Python script into Web IDE...');
+    try {
+      const resp = await fetch(fileUrl);
+      const sourceText = await resp.text();
+      const safeName = originalName?.toLowerCase().endsWith('.py') ? originalName : 'main.py';
+      const filesObj = {
+        [safeName]: {
+          name: safeName,
+          language: 'python',
+          content: sourceText,
+        },
+      };
+      setCachedExtraction(fileUrl, filesObj);
+      if (activeExtractTargetRef.current === fileUrl) {
+        setExtractedProjectData(filesObj);
+      }
+      toast.success(`Loaded ${safeName} into Python 3 Web IDE`, { id: toastId });
+    } catch (err) {
+      console.error(err);
+      toast.error('Could not load Python file.', { id: toastId });
+    } finally {
+      if (activeExtractTargetRef.current === fileUrl) {
+        setExtractingSource(false);
+      }
+    }
+  };
+
   const handleExtractZipSubmission = async (fileUrl) => {
     if (!fileUrl) return;
     activeExtractTargetRef.current = fileUrl;
@@ -413,6 +453,8 @@ const AssignmentSubmissionsPage = () => {
       );
       if (isZipSubmission(sub) && !hasSeparateLive) {
         handleExtractZipSubmission(sub.fileUrl);
+      } else if (isPythonFileSubmission(sub) && !hasSeparateLive) {
+        handleLoadPythonFileSubmission(sub.fileUrl, sub.originalFileName);
       }
     }
     const resolvedMax = sub.assignmentTotalMarks || sub.maxMarks || 20;

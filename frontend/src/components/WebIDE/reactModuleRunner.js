@@ -15,16 +15,31 @@ function svgToDataUri(svgContent = '') {
 
 const DEFAULT_VITE_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" rx="6" fill="#526F91"/><path d="M10 16l4 4 8-8" stroke="#fff" stroke-width="3" fill="none" stroke-linecap="round"/></svg>`;
 
-export function buildReactPreviewHtml(files = {}) {
+export function buildReactPreviewHtml(files = {}, options = {}) {
   const virtualFiles = {};
   const imageMap = {};
   let usesTailwind = false;
 
+  const hasMernFrontendDir =
+    !files['src/main.jsx'] &&
+    !files['src/App.jsx'] &&
+    Object.keys(files || {}).some((k) => k.startsWith('frontend/src/') || k.startsWith('client/src/'));
+  const frontendPrefix = hasMernFrontendDir
+    ? Object.keys(files).some((k) => k.startsWith('frontend/'))
+      ? 'frontend/'
+      : 'client/'
+    : '';
+
+  const enableFullStackBridge =
+    Boolean(options?.enableFullStackBridge) ||
+    Boolean(files['backend/server.js'] || files['server/server.js']);
+
   // Check package.json dependencies for tailwindcss & package hints
   let pkgDependencies = {};
-  if (files['package.json']?.content && !files['package.json']?.isEducational) {
+  const pkgCandidate = files[`${frontendPrefix}package.json`] || files['package.json'];
+  if (pkgCandidate?.content && !pkgCandidate?.isEducational) {
     try {
-      const parsedPkg = JSON.parse(files['package.json'].content);
+      const parsedPkg = JSON.parse(pkgCandidate.content);
       pkgDependencies = {
         ...(parsedPkg.dependencies || {}),
         ...(parsedPkg.devDependencies || {}),
@@ -39,7 +54,14 @@ export function buildReactPreviewHtml(files = {}) {
 
   Object.entries(files).forEach(([rawPath, fileObj]) => {
     if (!fileObj || fileObj.isFolderKeep) return;
-    const normPath = '/' + rawPath.replace(/^\/+/, '');
+    let effectiveRel = rawPath.replace(/^\/+/, '');
+    if (frontendPrefix) {
+      if (effectiveRel.startsWith('backend/') || effectiveRel.startsWith('server/')) return;
+      if (effectiveRel.startsWith(frontendPrefix)) {
+        effectiveRel = effectiveRel.slice(frontendPrefix.length);
+      }
+    }
+    const normPath = '/' + effectiveRel.replace(/^\/+/, '');
     if (normPath.startsWith('/node_modules/')) return;
 
     if (fileObj.isImage && fileObj.url) {
@@ -108,6 +130,8 @@ export function buildReactPreviewHtml(files = {}) {
 
   // Prepare HTML shell (strip Vite/CRA module script tags since our virtual bundler boots entry)
   let rawHtml =
+    files[`${frontendPrefix}index.html`]?.content ||
+    files[`${frontendPrefix}public/index.html`]?.content ||
     files['index.html']?.content ||
     files['public/index.html']?.content ||
     '<!DOCTYPE html><html><head><meta charset="UTF-8" /></head><body><div id="root"></div></body></html>';
@@ -256,6 +280,139 @@ ${tailwindTag}
     window.addEventListener('unhandledrejection', (e) => {
       window.__showIdeError('Unhandled Promise Rejection', e.reason);
     });
+
+    // Optional Full-Stack Bridge: routes fetch('/api/...') & axios ('http://localhost:5000/...') to in-browser Express + Mongoose server!
+    const ENABLE_BRIDGE = ${JSON.stringify(enableFullStackBridge)};
+    if (ENABLE_BRIDGE) {
+      const pendingBridgeMap = new Map();
+
+      function matchBackendRoute(rawUrl) {
+        if (!rawUrl || typeof rawUrl !== 'string') return null;
+        if (/^\\/api(\\/|\\?|$)/i.test(rawUrl)) return rawUrl;
+        const localMatch = rawUrl.match(/^https?:\\/\\/(?:localhost|127\\.0\\.0\\.1)(?::\\d+)?(\\/.*)?$/i);
+        if (localMatch) return localMatch[1] || '/';
+        return null;
+      }
+
+      window.addEventListener('message', (ev) => {
+        const msg = ev.data || {};
+        if (msg.type === 'IDE_EXPRESS_RESPONSE' && msg.reqId && pendingBridgeMap.has(msg.reqId)) {
+          const resolver = pendingBridgeMap.get(msg.reqId);
+          pendingBridgeMap.delete(msg.reqId);
+          resolver(msg);
+        }
+      });
+
+      const nativeFetch = window.fetch.bind(window);
+      window.fetch = async function(input, init = {}) {
+        const rawUrl = typeof input === 'string' ? input : (input && input.url) || '';
+        const backendPath = matchBackendRoute(rawUrl);
+        if (!backendPath) {
+          return nativeFetch(input, init);
+        }
+
+        const method = (init.method || (typeof input === 'object' && input.method) || 'GET').toUpperCase();
+        const headers = {};
+        const rawHeaders = init.headers || (typeof input === 'object' && input.headers) || {};
+        if (rawHeaders instanceof Headers) {
+          rawHeaders.forEach((v, k) => { headers[k] = v; });
+        } else if (typeof rawHeaders === 'object') {
+          Object.entries(rawHeaders).forEach(([k, v]) => { headers[k] = String(v); });
+        }
+
+        let bodyPayload = init.body;
+        if (bodyPayload && typeof bodyPayload !== 'string') {
+          try { bodyPayload = JSON.stringify(bodyPayload); } catch {}
+        }
+
+        const reqId = 'mern_' + Date.now() + '_' + Math.random().toString(36).slice(2, 8);
+        const bridgeRes = await new Promise((resolve) => {
+          pendingBridgeMap.set(reqId, resolve);
+          window.parent.postMessage({
+            type: 'IDE_EXPRESS_REQUEST',
+            reqId,
+            method,
+            url: backendPath,
+            headers,
+            body: bodyPayload,
+          }, '*');
+          setTimeout(() => {
+            if (pendingBridgeMap.has(reqId)) {
+              pendingBridgeMap.delete(reqId);
+              resolve({ status: 504, statusText: 'Gateway Timeout', headers: {}, data: { error: 'Express server did not respond in time' } });
+            }
+          }, 4500);
+        });
+
+        const textBody =
+          typeof bridgeRes.data === 'string'
+            ? bridgeRes.data
+            : JSON.stringify(bridgeRes.data ?? {});
+
+        return new Response(textBody, {
+          status: bridgeRes.status || 200,
+          statusText: bridgeRes.statusText || 'OK',
+          headers: { 'content-type': 'application/json', ...(bridgeRes.headers || {}) },
+        });
+      };
+
+      // Also bridge XMLHttpRequest so axios.get('/api/...') / axios.post('http://localhost:5000/...') work seamlessly!
+      const NativeXHR = window.XMLHttpRequest;
+      window.XMLHttpRequest = function BridgedXHR() {
+        const xhr = new NativeXHR();
+        let bridgedUrl = null;
+        let bridgedMethod = 'GET';
+        const bridgedHeaders = {};
+
+        const origOpen = xhr.open.bind(xhr);
+        xhr.open = function(method, url, ...rest) {
+          const matched = matchBackendRoute(String(url || ''));
+          if (matched) {
+            bridgedUrl = matched;
+            bridgedMethod = (method || 'GET').toUpperCase();
+            return;
+          }
+          bridgedUrl = null;
+          return origOpen(method, url, ...rest);
+        };
+
+        const origSetHeader = xhr.setRequestHeader.bind(xhr);
+        xhr.setRequestHeader = function(k, v) {
+          if (bridgedUrl) {
+            bridgedHeaders[k] = v;
+            return;
+          }
+          return origSetHeader(k, v);
+        };
+
+        const origSend = xhr.send.bind(xhr);
+        xhr.send = function(body) {
+          if (!bridgedUrl) return origSend(body);
+          window.fetch(bridgedUrl, {
+            method: bridgedMethod,
+            headers: bridgedHeaders,
+            body,
+          }).then(async (res) => {
+            const text = await res.text();
+            Object.defineProperty(xhr, 'readyState', { value: 4, configurable: true });
+            Object.defineProperty(xhr, 'status', { value: res.status, configurable: true });
+            Object.defineProperty(xhr, 'statusText', { value: res.statusText, configurable: true });
+            Object.defineProperty(xhr, 'responseText', { value: text, configurable: true });
+            Object.defineProperty(xhr, 'response', { value: text, configurable: true });
+            xhr.getAllResponseHeaders = () => 'content-type: application/json\\r\\n';
+            xhr.getResponseHeader = (name) =>
+              String(name).toLowerCase() === 'content-type' ? 'application/json' : null;
+            if (typeof xhr.onreadystatechange === 'function') xhr.onreadystatechange(new Event('readystatechange'));
+            if (typeof xhr.onload === 'function') xhr.onload(new ProgressEvent('load'));
+            xhr.dispatchEvent(new Event('readystatechange'));
+            xhr.dispatchEvent(new ProgressEvent('load'));
+            xhr.dispatchEvent(new ProgressEvent('loadend'));
+          });
+        };
+
+        return xhr;
+      };
+    }
   })();
 </script>
 

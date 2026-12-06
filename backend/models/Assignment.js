@@ -40,7 +40,7 @@ const assignmentSchema = new mongoose.Schema(
     },
     projectType: {
       type: String,
-      enum: ['vanilla', 'react', 'node', 'document'],
+      enum: ['vanilla', 'react', 'node', 'python', 'mern', 'document'],
       default: 'vanilla',
     },
     category: {

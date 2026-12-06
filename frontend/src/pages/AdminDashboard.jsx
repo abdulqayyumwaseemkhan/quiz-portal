@@ -25,6 +25,8 @@ import {
   Server,
   Code2,
   Layers,
+  Terminal,
+  Database,
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import toast from 'react-hot-toast';
@@ -53,6 +55,8 @@ const AdminDashboard = () => {
       enableHtmlPracticeIde: true,
       enableReactPracticeIde: true,
       enableNodePracticeIde: false,
+      enablePythonPracticeIde: false,
+      enableMernPracticeIde: false,
       defaultPracticeStack: 'vanilla',
     }
   );
@@ -81,6 +85,8 @@ const AdminDashboard = () => {
               enableHtmlPracticeIde: true,
               enableReactPracticeIde: true,
               enableNodePracticeIde: false,
+              enablePythonPracticeIde: false,
+              enableMernPracticeIde: false,
               defaultPracticeStack: 'vanilla',
             },
           })),
@@ -104,6 +110,8 @@ const AdminDashboard = () => {
         enableHtmlPracticeIde: ideRes?.data?.enableHtmlPracticeIde !== false,
         enableReactPracticeIde: ideRes?.data?.enableReactPracticeIde !== false,
         enableNodePracticeIde: Boolean(ideRes?.data?.enableNodePracticeIde),
+        enablePythonPracticeIde: Boolean(ideRes?.data?.enablePythonPracticeIde),
+        enableMernPracticeIde: Boolean(ideRes?.data?.enableMernPracticeIde),
         defaultPracticeStack: ideRes?.data?.defaultPracticeStack || 'vanilla',
       };
 
@@ -151,6 +159,8 @@ const AdminDashboard = () => {
         enableHtmlPracticeIde: data.enableHtmlPracticeIde !== false,
         enableReactPracticeIde: data.enableReactPracticeIde !== false,
         enableNodePracticeIde: Boolean(data.enableNodePracticeIde),
+        enablePythonPracticeIde: Boolean(data.enablePythonPracticeIde),
+        enableMernPracticeIde: Boolean(data.enableMernPracticeIde),
         defaultPracticeStack: data.defaultPracticeStack || 'vanilla',
       };
       setIdeSettings(normalized);
@@ -322,7 +332,7 @@ const AdminDashboard = () => {
                 <span>Practice Web IDE — Student Preparation Environments</span>
               </h2>
               <p className="text-xs text-[var(--text-secondary)] mt-0.5">
-                Allow or restrict HTML/CSS, React (Vite), and Node.js + Express practice labs for students, and choose which stack opens by default.
+                Allow or restrict HTML/CSS, React (Vite), Node.js + Express, Python 3, and Full MERN Stack practice labs for students.
               </p>
             </div>
 
@@ -339,7 +349,7 @@ const AdminDashboard = () => {
                     'defaultStack'
                   )
                 }
-                className="input-field py-1.5 px-2.5 text-xs w-auto min-w-[155px]"
+                className="input-field py-1.5 px-2.5 text-xs w-auto min-w-[165px]"
               >
                 <option value="vanilla" disabled={!ideSettings.enableHtmlPracticeIde}>
                   HTML / CSS / JS
@@ -350,11 +360,17 @@ const AdminDashboard = () => {
                 <option value="node" disabled={!ideSettings.enableNodePracticeIde}>
                   Node.js + Express
                 </option>
+                <option value="python" disabled={!ideSettings.enablePythonPracticeIde}>
+                  Python 3.11
+                </option>
+                <option value="mern" disabled={!ideSettings.enableMernPracticeIde}>
+                  MERN Full-Stack
+                </option>
               </select>
             </div>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5">
+          <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-5 gap-3.5">
             {/* HTML / CSS / JS Lab */}
             <div className="p-3.5 rounded-xl border border-[var(--border)] bg-[var(--bg-primary)] flex flex-col justify-between gap-3">
               <div className="flex items-start justify-between gap-2">
@@ -519,6 +535,118 @@ const AdminDashboard = () => {
                     : ideSettings.enableNodePracticeIde
                     ? 'Disable'
                     : 'Allow Node.js'}
+                </button>
+              </div>
+            </div>
+
+            {/* Python 3 Preparation Lab */}
+            <div className="p-3.5 rounded-xl border border-[var(--border)] bg-[var(--bg-primary)] flex flex-col justify-between gap-3">
+              <div className="flex items-start justify-between gap-2">
+                <div className="flex items-center gap-2.5">
+                  <div className="p-2 rounded-lg bg-[var(--accent-subtle)] text-[var(--accent)]">
+                    <Terminal size={17} />
+                  </div>
+                  <div>
+                    <h3 className="text-xs sm:text-sm font-bold">Python 3.11 Prep</h3>
+                    <p className="text-[11px] text-[var(--text-secondary)]">
+                      Scripts, OOP, imports &amp; input()
+                    </p>
+                  </div>
+                </div>
+                <span
+                  className={`text-[10px] font-bold px-2 py-0.5 rounded-full shrink-0 ${
+                    ideSettings.enablePythonPracticeIde
+                      ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400'
+                      : 'bg-amber-500/15 text-amber-600 dark:text-amber-400'
+                  }`}
+                >
+                  {ideSettings.enablePythonPracticeIde ? 'Allowed' : 'Disabled'}
+                </span>
+              </div>
+
+              <div className="flex items-center justify-between gap-2 pt-2 border-t border-[var(--border)]">
+                <Link
+                  to="/practice-ide?stack=python&adminPreview=1"
+                  className="btn-secondary text-xs py-1.5 px-3 flex items-center gap-1.5"
+                >
+                  <Eye size={13} /> Preview
+                </Link>
+                <button
+                  type="button"
+                  disabled={updatingIdeKey === 'python'}
+                  onClick={() =>
+                    handleUpdateIdeSettings(
+                      { enablePythonPracticeIde: !ideSettings.enablePythonPracticeIde },
+                      'python'
+                    )
+                  }
+                  className={`text-xs font-semibold py-1.5 px-3 rounded-lg transition-colors cursor-pointer disabled:opacity-50 ${
+                    ideSettings.enablePythonPracticeIde
+                      ? 'bg-rose-500/15 text-rose-600 dark:text-rose-400 hover:bg-rose-500/25 border border-rose-500/30'
+                      : 'btn-primary'
+                  }`}
+                >
+                  {updatingIdeKey === 'python'
+                    ? 'Saving...'
+                    : ideSettings.enablePythonPracticeIde
+                    ? 'Disable'
+                    : 'Allow Python'}
+                </button>
+              </div>
+            </div>
+
+            {/* MERN Full-Stack Preparation Lab */}
+            <div className="p-3.5 rounded-xl border border-[var(--border)] bg-[var(--bg-primary)] flex flex-col justify-between gap-3">
+              <div className="flex items-start justify-between gap-2">
+                <div className="flex items-center gap-2.5">
+                  <div className="p-2 rounded-lg bg-[var(--accent-subtle)] text-[var(--accent)]">
+                    <Database size={17} />
+                  </div>
+                  <div>
+                    <h3 className="text-xs sm:text-sm font-bold">MERN Stack Prep</h3>
+                    <p className="text-[11px] text-[var(--text-secondary)]">
+                      React + Express + MongoDB CRUD
+                    </p>
+                  </div>
+                </div>
+                <span
+                  className={`text-[10px] font-bold px-2 py-0.5 rounded-full shrink-0 ${
+                    ideSettings.enableMernPracticeIde
+                      ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400'
+                      : 'bg-amber-500/15 text-amber-600 dark:text-amber-400'
+                  }`}
+                >
+                  {ideSettings.enableMernPracticeIde ? 'Allowed' : 'Disabled'}
+                </span>
+              </div>
+
+              <div className="flex items-center justify-between gap-2 pt-2 border-t border-[var(--border)]">
+                <Link
+                  to="/practice-ide?stack=mern&adminPreview=1"
+                  className="btn-secondary text-xs py-1.5 px-3 flex items-center gap-1.5"
+                >
+                  <Eye size={13} /> Preview
+                </Link>
+                <button
+                  type="button"
+                  disabled={updatingIdeKey === 'mern'}
+                  onClick={() =>
+                    handleUpdateIdeSettings(
+                      { enableMernPracticeIde: !ideSettings.enableMernPracticeIde },
+                      'mern'
+                    )
+                  }
+                  className={`text-xs font-semibold py-1.5 px-3 rounded-lg transition-colors cursor-pointer disabled:opacity-50 ${
+                    ideSettings.enableMernPracticeIde
+                      ? 'bg-rose-500/15 text-rose-600 dark:text-rose-400 hover:bg-rose-500/25 border border-rose-500/30'
+                      : 'btn-primary'
+                  }`}
+                >
+                  {updatingIdeKey === 'mern'
+                    ? 'Saving...'
+                    : ideSettings.enableMernPracticeIde
+                    ? 'Disable'
+                    : 'Allow MERN'}
                 </button>
               </div>
             </div>

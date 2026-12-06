@@ -34,6 +34,9 @@ import {
   Lock,
   Terminal,
   Server,
+  Database,
+  Layers,
+  Square,
   Check,
   Wand2,
 } from 'lucide-react';
@@ -55,14 +58,21 @@ import {
   VANILLA_STARTER_FILES,
   REACT_VITE_PRACTICE_FILES,
   NODE_EXPRESS_PRACTICE_FILES,
+  PYTHON_PRACTICE_FILES,
+  MERN_PRACTICE_FILES,
   detectLanguageFromPath,
 } from './ideTemplates';
 import EducationalFileView from './EducationalFileView';
 import { buildReactPreviewHtml } from './reactModuleRunner';
 import { createExpressSandbox } from './nodeExpressRunner';
 import ExpressApiTester from './ExpressApiTester';
+import { pythonRunner } from './pythonRunner';
+import PythonTerminalPane from './PythonTerminalPane';
+import MongoCollectionsViewer from './MongoCollectionsViewer';
 
 function getStarterFilesForType(projectType) {
+  if (projectType === 'python') return PYTHON_PRACTICE_FILES;
+  if (projectType === 'mern') return MERN_PRACTICE_FILES;
   if (projectType === 'node') return NODE_EXPRESS_PRACTICE_FILES;
   if (projectType === 'react') return REACT_VITE_PRACTICE_FILES;
   return VANILLA_STARTER_FILES;
@@ -81,6 +91,25 @@ function getEducationalScaffoldOnly(templateObj = {}) {
 function hydrateProjectWithScaffold(parsedFiles, projectType) {
   if (!parsedFiles || typeof parsedFiles !== 'object') return parsedFiles;
   const keys = Object.keys(parsedFiles);
+  const hasMernLayout =
+    projectType === 'mern' ||
+    (keys.some((k) => k.startsWith('frontend/') || k.startsWith('client/')) &&
+      keys.some((k) => k.startsWith('backend/') || k.startsWith('server/')));
+  if (hasMernLayout) {
+    return {
+      ...getEducationalScaffoldOnly(MERN_PRACTICE_FILES),
+      ...parsedFiles,
+    };
+  }
+  const hasPythonFiles =
+    projectType === 'python' ||
+    (!parsedFiles['index.html'] && !parsedFiles['server.js'] && keys.some((k) => k.endsWith('.py')));
+  if (hasPythonFiles) {
+    return {
+      ...getEducationalScaffoldOnly(PYTHON_PRACTICE_FILES),
+      ...parsedFiles,
+    };
+  }
   const hasSrcTree = keys.some((k) => k.startsWith('src/'));
   if (hasSrcTree) {
     return {
@@ -95,6 +124,26 @@ function hydrateProjectWithScaffold(parsedFiles, projectType) {
     };
   }
   return parsedFiles;
+}
+
+function isPythonWorkspaceMap(filesObj = {}, projectType = '') {
+  if (projectType === 'python') return true;
+  if (['react', 'node', 'mern', 'vanilla'].includes(projectType) && projectType !== 'vanilla') {
+    return false;
+  }
+  const keys = Object.keys(filesObj || {});
+  if (filesObj?.['index.html'] || filesObj?.['server.js'] || filesObj?.['src/App.jsx']) return false;
+  return keys.some((k) => k.endsWith('.py'));
+}
+
+function isMernWorkspaceMap(filesObj = {}, projectType = '') {
+  if (projectType === 'mern') return true;
+  if (['react', 'node', 'python'].includes(projectType)) return false;
+  const keys = Object.keys(filesObj || {});
+  return (
+    keys.some((k) => k.startsWith('frontend/') || k.startsWith('client/')) &&
+    keys.some((k) => k.startsWith('backend/') || k.startsWith('server/'))
+  );
 }
 
 function isNodeWorkspaceMap(filesObj = {}, projectType = '') {
@@ -127,6 +176,22 @@ function isReactWorkspaceMap(filesObj = {}, projectType = '') {
 function getDefaultActiveFile(filesObj, projectType) {
   if (!filesObj) return 'index.html';
   const keys = Object.keys(filesObj).filter((k) => !filesObj[k]?.isFolderKeep);
+  if (projectType === 'python' || filesObj['main.py']) {
+    if (filesObj['main.py']) return 'main.py';
+    const firstPy = keys.find((k) => k.endsWith('.py') && !filesObj[k]?.isEducational);
+    if (firstPy) return firstPy;
+  }
+  if (projectType === 'mern' || filesObj['frontend/src/App.jsx']) {
+    const mernPriority = [
+      'frontend/src/App.jsx',
+      'frontend/src/App.tsx',
+      'client/src/App.jsx',
+      'backend/server.js',
+    ];
+    for (const c of mernPriority) {
+      if (filesObj[c]) return c;
+    }
+  }
   const reactEntryPriority = [
     'src/App.jsx',
     'src/App.tsx',
@@ -147,6 +212,21 @@ function getDefaultActiveFile(filesObj, projectType) {
 
 function getDefaultOpenTabs(filesObj, projectType) {
   if (!filesObj) return [];
+  if (projectType === 'python' || filesObj['main.py']) {
+    const pyFiles = Object.keys(filesObj).filter(
+      (k) => k.endsWith('.py') && !filesObj[k]?.isEducational
+    );
+    if (pyFiles.length > 0) return pyFiles.slice(0, 4);
+  }
+  if (projectType === 'mern' || filesObj['frontend/src/App.jsx']) {
+    const mernTabs = [
+      'frontend/src/App.jsx',
+      'backend/server.js',
+      'backend/models/Task.js',
+      'backend/routes/taskRoutes.js',
+    ].filter((k) => Boolean(filesObj[k]));
+    if (mernTabs.length > 0) return mernTabs;
+  }
   const srcCandidates = [
     'src/App.jsx',
     'src/App.tsx',
@@ -213,7 +293,7 @@ function buildExplorerTree(filesMap = {}) {
   });
 
   // Sort folders & files recursively (node_modules, public, src in standard VS Code order, then alphabetical)
-  const FOLDER_PRIORITY = { node_modules: 1, public: 2, src: 3 };
+  const FOLDER_PRIORITY = { node_modules: 1, '.venv': 1, __pycache__: 1, backend: 2, frontend: 3, public: 4, src: 5 };
   function sortNode(node) {
     const sortedFolders = Object.values(node.folders).sort((a, b) => {
       const pa = FOLDER_PRIORITY[a.name] || 10;
@@ -233,6 +313,9 @@ function buildExplorerTree(filesMap = {}) {
 function getFileIcon(file) {
   if (file.isImage) return <ImageIcon size={14} className="shrink-0 text-purple-500" />;
   const lower = (file.displayName || file.name || '').toLowerCase();
+  if (lower.endsWith('.py')) {
+    return <FileCode size={14} className="shrink-0 text-emerald-500" />;
+  }
   if (lower.endsWith('.jsx') || lower.endsWith('.tsx')) {
     return <FileCode size={14} className="shrink-0 text-cyan-500" />;
   }
@@ -303,13 +386,25 @@ export default function WebIDE({
   }, [initialProjectData, readOnly, studentId, assignmentId, draftKey, projectType, starterTemplate]);
 
   const [files, setFiles] = useState(computedInitialFiles);
-  const isNodeProject = useMemo(
-    () => isNodeWorkspaceMap(files, projectType),
+  const isPythonProject = useMemo(
+    () => isPythonWorkspaceMap(files, projectType),
     [files, projectType]
   );
+  const isMernProject = useMemo(
+    () => !isPythonProject && isMernWorkspaceMap(files, projectType),
+    [isPythonProject, files, projectType]
+  );
+  const isNodeProject = useMemo(
+    () => !isPythonProject && !isMernProject && isNodeWorkspaceMap(files, projectType),
+    [isPythonProject, isMernProject, files, projectType]
+  );
   const isReactProject = useMemo(
-    () => !isNodeProject && isReactWorkspaceMap(files, projectType),
-    [isNodeProject, files, projectType]
+    () =>
+      !isPythonProject &&
+      !isMernProject &&
+      !isNodeProject &&
+      isReactWorkspaceMap(files, projectType),
+    [isPythonProject, isMernProject, isNodeProject, files, projectType]
   );
   const [activeFile, setActiveFile] = useState(() =>
     getDefaultActiveFile(computedInitialFiles, projectType)
@@ -324,9 +419,21 @@ export default function WebIDE({
   const [mobileTab, setMobileTab] = useState('code'); // 'files' | 'code' | 'preview'
   const [lastBlobUrl, setLastBlobUrl] = useState('');
 
-  // Tree expansion state (src, routes, controllers, middleware expanded by default)
+  // Tree expansion state (src, MERN frontend/backend, routes, controllers, models expanded by default)
   const [expandedFolders, setExpandedFolders] = useState(
-    () => new Set(['src', 'routes', 'controllers', 'middleware'])
+    () =>
+      new Set([
+        'src',
+        'frontend',
+        'frontend/src',
+        'backend',
+        'backend/models',
+        'backend/routes',
+        'routes',
+        'controllers',
+        'models',
+        'middleware',
+      ])
   );
 
   // Inline VS Code create/rename state (replaces window.prompt for desktop + mobile!)
@@ -339,9 +446,22 @@ export default function WebIDE({
   const [consoleLogs, setConsoleLogs] = useState([]);
   const [showConsole, setShowConsole] = useState(false);
 
-  // Node.js + Express in-browser sandbox state
+  // Node.js + Express + Mongoose in-browser sandbox state (used in Node & MERN modes)
   const [expressServer, setExpressServer] = useState(null);
   const [expressLogs, setExpressLogs] = useState([]);
+  const [mongoSnapshot, setMongoSnapshot] = useState({});
+  const [rightWorkbenchTab, setRightWorkbenchTab] = useState('app'); // 'app' | 'mongo' | 'api'
+  const expressServerRef = useRef(null);
+
+  // Python 3 Web Worker console state
+  const [pyEntryFile, setPyEntryFile] = useState('main.py');
+  const [pyRunning, setPyRunning] = useState(false);
+  const [pyStatusMsg, setPyStatusMsg] = useState('');
+  const [pySegments, setPySegments] = useState([]);
+  const [pyAwaitingPrompt, setPyAwaitingPrompt] = useState(null);
+  const [pyLastDuration, setPyLastDuration] = useState(null);
+  const pyInputsRef = useRef([]);
+  const pySeedRef = useRef(12345);
 
   const iframeRef = useRef(null);
   const fileInputRef = useRef(null);
@@ -390,13 +510,24 @@ export default function WebIDE({
         setActiveFile(defFile);
         setOpenTabs(getDefaultOpenTabs(hydrated, projectType));
         setPreviewFile('index.html');
-        // Auto-expand src/ and immediate subfolders so teachers see extracted structure clearly
-        const autoExpand = new Set(['src', 'routes', 'controllers', 'middleware']);
+        // Auto-expand src/, frontend/src, backend/ and immediate subfolders so teachers see extracted structure clearly
+        const autoExpand = new Set([
+          'src',
+          'frontend',
+          'frontend/src',
+          'backend',
+          'backend/models',
+          'backend/routes',
+          'routes',
+          'controllers',
+          'models',
+          'middleware',
+        ]);
         Object.keys(hydrated).forEach((k) => {
-          if (k.startsWith('src/')) {
+          if (k.startsWith('src/') || k.startsWith('frontend/src/')) {
             const parts = k.split('/');
             if (parts.length >= 3) {
-              autoExpand.add(`src/${parts[1]}`);
+              autoExpand.add(parts.slice(0, 2).join('/'));
             }
           }
         });
@@ -460,27 +591,125 @@ export default function WebIDE({
     }));
   };
 
-  // Boot / Restart Node.js + Express Sandbox
+  const mongoDbKey = `${studentId || 'guest'}_${assignmentId || projectType}`;
+
+  // Boot / Restart Node.js + Express + Mongoose Sandbox
   const runExpressServer = useCallback(() => {
     setExpressLogs([]);
-    const instance = createExpressSandbox(files, (logItem) => {
-      setExpressLogs((prev) => [...prev.slice(-99), logItem]);
-    });
+    const instance = createExpressSandbox(
+      filesRef.current || files,
+      (logItem) => {
+        setExpressLogs((prev) => [...prev.slice(-99), logItem]);
+      },
+      {
+        dbKey: mongoDbKey,
+        onMongoMutate: (nextSnap) => setMongoSnapshot(nextSnap),
+      }
+    );
+    expressServerRef.current = instance;
     setExpressServer(instance);
-  }, [files]);
+    if (instance.mongoInspector) {
+      setMongoSnapshot(instance.mongoInspector.getSnapshot());
+    }
+    return instance;
+  }, [files, mongoDbKey]);
 
-  // Compile & Run Web / React or Node Server
+  const pythonFileList = useMemo(
+    () =>
+      Object.keys(files).filter(
+        (k) => k.endsWith('.py') && !files[k]?.isEducational && !k.startsWith('.venv/')
+      ),
+    [files]
+  );
+
+  const effectivePyEntry = pythonFileList.includes(pyEntryFile)
+    ? pyEntryFile
+    : pythonFileList.includes(activeFile)
+    ? activeFile
+    : pythonFileList[0] || 'main.py';
+
+  const executePythonWithInputs = useCallback(
+    async (entryPath, recordedInputs, seedVal) => {
+      setPyRunning(true);
+      setPyAwaitingPrompt(null);
+      const res = await pythonRunner.run({
+        files: filesRef.current || files,
+        entryFile: entryPath,
+        inputs: recordedInputs,
+        seed: seedVal,
+        onStatus: (msg) => setPyStatusMsg(msg),
+        onStream: (segs) => setPySegments(segs),
+      });
+      setPyRunning(false);
+      setPyStatusMsg('');
+      setPySegments(res.segments || []);
+      setPyLastDuration(res.durationMs || 0);
+      if (res.status === 'awaiting_input') {
+        setPyAwaitingPrompt(res.prompt ?? '');
+      } else {
+        setPyAwaitingPrompt(null);
+      }
+    },
+    [files]
+  );
+
+  const handleRunPython = useCallback(() => {
+    const targetPy =
+      activeFileRef.current && activeFileRef.current.endsWith('.py') && !filesRef.current?.[activeFileRef.current]?.isEducational
+        ? activeFileRef.current
+        : effectivePyEntry;
+    setPyEntryFile(targetPy);
+    pyInputsRef.current = [];
+    pySeedRef.current = Math.floor(Math.random() * 1e9) + 1;
+    setPySegments([]);
+    executePythonWithInputs(targetPy, [], pySeedRef.current);
+  }, [effectivePyEntry, executePythonWithInputs]);
+
+  const handleSubmitPythonInput = useCallback(
+    (inputVal) => {
+      const nextInputs = [...pyInputsRef.current, String(inputVal)];
+      pyInputsRef.current = nextInputs;
+      executePythonWithInputs(effectivePyEntry, nextInputs, pySeedRef.current);
+    },
+    [effectivePyEntry, executePythonWithInputs]
+  );
+
+  const handleStopPython = useCallback(() => {
+    pythonRunner.stop();
+    setPyRunning(false);
+    setPyAwaitingPrompt(null);
+    setPyStatusMsg('');
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      pythonRunner.stop();
+    };
+  }, []);
+
+  // Compile & Run Web / React / MERN / Node / Python
   const runCode = useCallback(() => {
+    if (isPythonProject) {
+      handleRunPython();
+      return;
+    }
+
     if (isNodeProject) {
       runExpressServer();
       return;
     }
 
+    if (isMernProject) {
+      runExpressServer();
+    }
+
     setConsoleLogs([]);
     let combinedHtml = '';
 
-    if (isReactProject) {
-      combinedHtml = buildReactPreviewHtml(files);
+    if (isReactProject || isMernProject) {
+      combinedHtml = buildReactPreviewHtml(files, {
+        enableFullStackBridge: isMernProject,
+      });
     } else {
       let currentPreview = previewFile;
       if (!files[currentPreview]) {
@@ -568,10 +797,28 @@ export default function WebIDE({
       return url;
     });
 
-    if (iframeRef.current) {
-      iframeRef.current.src = url;
+    const applyIframeUrl = () => {
+      if (iframeRef.current) {
+        iframeRef.current.src = url;
+      }
+    };
+
+    if (isMernProject) {
+      // Allow async Mongoose seed in backend/server.js to settle (15ms) before React fetches /api/*
+      setTimeout(applyIframeUrl, 20);
+    } else {
+      applyIframeUrl();
     }
-  }, [files, previewFile, isReactProject, isNodeProject, runExpressServer]);
+  }, [
+    files,
+    previewFile,
+    isPythonProject,
+    isMernProject,
+    isReactProject,
+    isNodeProject,
+    runExpressServer,
+    handleRunPython,
+  ]);
 
   // Initial boot on mount
   useEffect(() => {
@@ -582,9 +829,34 @@ export default function WebIDE({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [initialProjectData]);
 
-  // Listen for iframe navigation & console logs
+  // Listen for iframe navigation, console logs & MERN Full-Stack Express API requests
   useEffect(() => {
-    const handleMessage = (e) => {
+    const handleMessage = async (e) => {
+      if (e.data?.type === 'IDE_EXPRESS_REQUEST' && e.data?.reqId) {
+        let srv = expressServerRef.current;
+        if (!srv) {
+          srv = runExpressServer();
+        }
+        const resPayload = await srv.dispatchRequest({
+          method: e.data.method || 'GET',
+          url: e.data.url || '/',
+          headers: e.data.headers || {},
+          body: e.data.body,
+        });
+        if (srv.mongoInspector) {
+          setMongoSnapshot(srv.mongoInspector.getSnapshot());
+        }
+        e.source?.postMessage(
+          {
+            type: 'IDE_EXPRESS_RESPONSE',
+            reqId: e.data.reqId,
+            ...resPayload,
+          },
+          '*'
+        );
+        return;
+      }
+
       if (e.data?.type === 'NAVIGATE') {
         const clean = String(e.data.path || '').replace(/^\.?\//, '');
         if (files[clean]) {
@@ -607,7 +879,7 @@ export default function WebIDE({
     };
     window.addEventListener('message', handleMessage);
     return () => window.removeEventListener('message', handleMessage);
-  }, [files, openFileInEditor]);
+  }, [files, openFileInEditor, runExpressServer]);
 
   const handleOpenInNewTab = () => {
     if (lastBlobUrl) {
@@ -622,7 +894,9 @@ export default function WebIDE({
     if (readOnly) return;
     let defaultParent = targetFolder;
     if (defaultParent === null) {
-      if (isReactProject && (files['src/main.jsx'] || files['src/App.jsx'])) {
+      if (isMernProject) {
+        defaultParent = activeFile.startsWith('backend/') ? 'backend' : 'frontend/src';
+      } else if (isReactProject && (files['src/main.jsx'] || files['src/App.jsx'])) {
         defaultParent = 'src';
       } else {
         defaultParent = '';
@@ -688,7 +962,14 @@ export default function WebIDE({
     // Mode === 'file'
     let fileName = rawInput;
     if (!fileName.includes('.')) {
-      fileName += isReactProject ? '.jsx' : '.js';
+      if (isPythonProject) {
+        fileName += '.py';
+      } else if (isMernProject) {
+        const targetPrefix = `${basePrefix}${fileName}`;
+        fileName += targetPrefix.startsWith('frontend/') ? '.jsx' : '.js';
+      } else {
+        fileName += isReactProject ? '.jsx' : '.js';
+      }
     }
     const fullPath = `${basePrefix}${fileName}`.replace(/\/+/g, '/');
 
@@ -712,7 +993,19 @@ export default function WebIDE({
     if ((fullPath.endsWith('.jsx') || fullPath.endsWith('.tsx')) && baseBaseName) {
       const compName = baseBaseName.charAt(0).toUpperCase() + baseBaseName.slice(1);
       starterContent = `export default function ${compName}() {\n  return (\n    <div>\n      <h2>${compName} Component</h2>\n    </div>\n  );\n}\n`;
-    } else if (isNodeProject && fullPath.startsWith('routes/')) {
+    } else if (fullPath.endsWith('.py') && baseBaseName) {
+      starterContent = `# ${baseBaseName}.py\n\ndef greet():\n    return "Hello from ${baseBaseName}"\n`;
+    } else if (
+      (isNodeProject || isMernProject) &&
+      (fullPath.startsWith('models/') || fullPath.startsWith('backend/models/')) &&
+      baseBaseName
+    ) {
+      const modelName = baseBaseName.charAt(0).toUpperCase() + baseBaseName.slice(1);
+      starterContent = `const mongoose = require('mongoose');\n\nconst ${baseBaseName.toLowerCase()}Schema = new mongoose.Schema(\n  {\n    name: { type: String, required: true, trim: true },\n  },\n  { timestamps: true }\n);\n\nmodule.exports = mongoose.model('${modelName}', ${baseBaseName.toLowerCase()}Schema);\n`;
+    } else if (
+      (isNodeProject || isMernProject) &&
+      (fullPath.startsWith('routes/') || fullPath.startsWith('backend/routes/'))
+    ) {
       starterContent = `const express = require('express');\nconst router = express.Router();\n\nrouter.get('/', (req, res) => {\n  res.json({ message: 'Route working!' });\n});\n\nmodule.exports = router;\n`;
     }
 
@@ -1461,11 +1754,24 @@ export default function WebIDE({
 
   const currentFileObj = files[activeFile];
   const isFullPreview = previewMode === 'full';
-  const editableTarget = isNodeProject
+  const editableTarget = isPythonProject
+    ? 'main.py'
+    : isMernProject
+    ? 'frontend/src/App.jsx'
+    : isNodeProject
     ? 'server.js'
     : files['src/App.jsx']
     ? 'src/App.jsx'
     : 'index.html';
+
+  const totalMongoDocs = useMemo(
+    () =>
+      Object.values(mongoSnapshot || {}).reduce(
+        (acc, arr) => acc + (Array.isArray(arr) ? arr.length : 0),
+        0
+      ),
+    [mongoSnapshot]
+  );
 
   return (
     <div
@@ -1475,24 +1781,59 @@ export default function WebIDE({
       {/* Top IDE Action Toolbar */}
       <div className="flex items-center justify-between px-2.5 sm:px-4 py-2 bg-[var(--bg-surface)] border-b border-[var(--border)] z-20 gap-2 shrink-0">
         <div className="flex items-center gap-1.5 sm:gap-2.5 min-w-0">
-          {/* Run / Compile Button */}
-          <button
-            type="button"
-            onClick={() => {
-              if (!isReactProject && !isNodeProject && activeFile.endsWith('.html') && !files[activeFile]?.isEducational) {
-                setPreviewFile(activeFile);
+          {/* Run / Compile Button (or Stop button while Python runs) */}
+          {isPythonProject && pyRunning ? (
+            <button
+              type="button"
+              onClick={handleStopPython}
+              className="py-1.5 px-3 rounded-md bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer shrink-0"
+              title="Stop Python script"
+            >
+              <Square size={12} fill="currentColor" />
+              <span>Stop</span>
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={() => {
+                if (
+                  !isReactProject &&
+                  !isNodeProject &&
+                  !isMernProject &&
+                  !isPythonProject &&
+                  activeFile.endsWith('.html') &&
+                  !files[activeFile]?.isEducational
+                ) {
+                  setPreviewFile(activeFile);
+                }
+                runCode();
+                if (typeof window !== 'undefined' && window.innerWidth < 768) {
+                  setMobileTab('preview');
+                }
+              }}
+              className="btn-primary py-1.5 px-3 text-xs font-bold flex items-center gap-1.5 cursor-pointer shrink-0"
+              title={
+                isPythonProject
+                  ? 'Run Python 3 Script'
+                  : isMernProject
+                  ? 'Restart Express + Mongoose & Reload React App'
+                  : isNodeProject
+                  ? 'Start / Restart Express Server'
+                  : 'Compile & Run Code'
               }
-              runCode();
-              if (typeof window !== 'undefined' && window.innerWidth < 768) {
-                setMobileTab('preview');
-              }
-            }}
-            className="btn-primary py-1.5 px-3 text-xs font-bold flex items-center gap-1.5 cursor-pointer shrink-0"
-            title={isNodeProject ? 'Start / Restart Express Server' : 'Compile & Run Code'}
-          >
-            <Play size={13} className="fill-current" />
-            <span>{isNodeProject ? 'Run Server' : 'Run'}</span>
-          </button>
+            >
+              <Play size={13} className="fill-current" />
+              <span>
+                {isPythonProject
+                  ? 'Run Python'
+                  : isMernProject
+                  ? 'Run MERN'
+                  : isNodeProject
+                  ? 'Run Server'
+                  : 'Run'}
+              </span>
+            </button>
+          )}
 
           {/* Prettier Format Code Button */}
           {!readOnly && !currentFileObj?.isEducational && !currentFileObj?.isImage && (
@@ -1556,8 +1897,24 @@ export default function WebIDE({
                   : 'text-[var(--text-secondary)]'
               }`}
             >
-              {isNodeProject ? <Server size={12} /> : <Eye size={12} />}
-              <span>{isNodeProject ? 'API' : 'Output'}</span>
+              {isPythonProject ? (
+                <Terminal size={12} />
+              ) : isNodeProject ? (
+                <Server size={12} />
+              ) : isMernProject ? (
+                <Layers size={12} />
+              ) : (
+                <Eye size={12} />
+              )}
+              <span>
+                {isPythonProject
+                  ? 'Console'
+                  : isNodeProject
+                  ? 'API'
+                  : isMernProject
+                  ? 'App/DB'
+                  : 'Output'}
+              </span>
             </button>
           </div>
         </div>
@@ -1628,7 +1985,7 @@ export default function WebIDE({
                   >
                     <FolderPlus size={14} />
                   </button>
-                  {!isNodeProject && (
+                  {!isNodeProject && !isPythonProject && (
                     <button
                       type="button"
                       onClick={handleImageUploadClick}
@@ -1750,9 +2107,21 @@ export default function WebIDE({
                 ))}
               </div>
               <div className="flex items-center gap-2 shrink-0">
-                {isReactProject && activeFile.startsWith('src/') && (
+                {(isReactProject || isMernProject) &&
+                  (activeFile.startsWith('src/') || activeFile.startsWith('frontend/src/')) && (
+                    <span className="hidden lg:inline text-[10px] text-[var(--text-muted)]">
+                      ES7+ Snippets (rafce, usf, uef) • Prettier Ready
+                    </span>
+                  )}
+                {(isNodeProject || isMernProject) &&
+                  (activeFile.startsWith('backend/') || activeFile === 'server.js') && (
+                    <span className="hidden lg:inline text-[10px] text-[var(--text-muted)]">
+                      Express &amp; Mongoose Snippets (mschema, mcrud, jwtauth)
+                    </span>
+                  )}
+                {isPythonProject && activeFile.endsWith('.py') && (
                   <span className="hidden lg:inline text-[10px] text-[var(--text-muted)]">
-                    ES7+ Snippets (rafce, usf, uef) • Prettier Ready
+                    Python 3.11 Snippets (def, class, for, try, ifmain)
                   </span>
                 )}
               </div>
@@ -1839,7 +2208,7 @@ export default function WebIDE({
           )}
         </div>
 
-        {/* Right Output / Express API Tester Area */}
+        {/* Right Output / Python Console / Express API / MERN Full-Stack Workbench */}
         <div
           className={`${
             mobileTab === 'preview'
@@ -1851,26 +2220,218 @@ export default function WebIDE({
             isFullPreview ? 'w-full md:w-full lg:w-full flex-1' : 'md:w-[46%] lg:w-[42%]'
           } bg-[var(--bg-surface)] border-l border-[var(--border)] flex-col shrink-0 min-h-0`}
         >
-          {isNodeProject ? (
-            <ExpressApiTester
-              serverState={expressServer}
-              logs={expressLogs}
-              onClearLogs={() => setExpressLogs([])}
-              onRestartServer={runExpressServer}
-              onSendRequest={(reqPayload) =>
-                expressServer
-                  ? expressServer.dispatchRequest(reqPayload)
-                  : Promise.resolve({
-                      status: 500,
-                      statusText: 'Stopped',
-                      durationMs: 0,
-                      data: { error: 'Click Run Server first' },
-                    })
-              }
+          {isPythonProject ? (
+            <PythonTerminalPane
+              pythonFiles={pythonFileList.length > 0 ? pythonFileList : ['main.py']}
+              selectedEntry={effectivePyEntry}
+              onSelectEntry={(nextPy) => setPyEntryFile(nextPy)}
+              isRunning={pyRunning}
+              statusMessage={pyStatusMsg}
+              segments={pySegments}
+              awaitingPrompt={pyAwaitingPrompt}
+              lastDurationMs={pyLastDuration}
+              onRun={handleRunPython}
+              onStop={handleStopPython}
+              onSubmitInput={handleSubmitPythonInput}
+              onClear={() => {
+                setPySegments([]);
+                setPyAwaitingPrompt(null);
+                setPyLastDuration(null);
+              }}
               onBackToCodeMobile={() => setMobileTab('code')}
             />
+          ) : isNodeProject ? (
+            <div className="flex flex-col h-full min-h-0">
+              {Object.keys(mongoSnapshot).length > 0 && (
+                <div className="px-2.5 py-1.5 bg-[var(--bg-muted)] border-b border-[var(--border)] flex items-center gap-1.5 text-xs shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => setRightWorkbenchTab('api')}
+                    className={`px-2.5 py-1 rounded font-semibold flex items-center gap-1.5 cursor-pointer ${
+                      rightWorkbenchTab !== 'mongo'
+                        ? 'bg-[var(--bg-surface)] text-[var(--text-primary)] border border-[var(--border)]'
+                        : 'text-[var(--text-secondary)]'
+                    }`}
+                  >
+                    <Server size={12} /> API Tester
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setRightWorkbenchTab('mongo')}
+                    className={`px-2.5 py-1 rounded font-semibold flex items-center gap-1.5 cursor-pointer ${
+                      rightWorkbenchTab === 'mongo'
+                        ? 'bg-[var(--bg-surface)] text-[var(--text-primary)] border border-[var(--border)]'
+                        : 'text-[var(--text-secondary)]'
+                    }`}
+                  >
+                    <Database size={12} /> MongoDB ({totalMongoDocs})
+                  </button>
+                </div>
+              )}
+              <div className="flex-1 min-h-0">
+                {rightWorkbenchTab === 'mongo' && Object.keys(mongoSnapshot).length > 0 ? (
+                  <MongoCollectionsViewer
+                    snapshot={mongoSnapshot}
+                    readOnly={readOnly}
+                    onRefresh={() =>
+                      expressServerRef.current?.mongoInspector &&
+                      setMongoSnapshot(expressServerRef.current.mongoInspector.getSnapshot())
+                    }
+                    onInsertDoc={(col, doc) =>
+                      expressServerRef.current?.mongoInspector?.insertDocument(col, doc)
+                    }
+                    onDeleteDoc={(col, id) =>
+                      expressServerRef.current?.mongoInspector?.deleteDocument(col, id)
+                    }
+                    onClearCollection={(col) =>
+                      expressServerRef.current?.mongoInspector?.clearCollection(col)
+                    }
+                    onResetDb={() =>
+                      expressServerRef.current?.mongoInspector?.resetDatabase()
+                    }
+                  />
+                ) : (
+                  <ExpressApiTester
+                    serverState={expressServer}
+                    logs={expressLogs}
+                    onClearLogs={() => setExpressLogs([])}
+                    onRestartServer={runExpressServer}
+                    onSendRequest={async (reqPayload) => {
+                      if (!expressServerRef.current) {
+                        return {
+                          status: 500,
+                          statusText: 'Stopped',
+                          durationMs: 0,
+                          data: { error: 'Click Run Server first' },
+                        };
+                      }
+                      const r = await expressServerRef.current.dispatchRequest(reqPayload);
+                      if (expressServerRef.current.mongoInspector) {
+                        setMongoSnapshot(expressServerRef.current.mongoInspector.getSnapshot());
+                      }
+                      return r;
+                    }}
+                    onBackToCodeMobile={() => setMobileTab('code')}
+                  />
+                )}
+              </div>
+            </div>
           ) : (
             <>
+              {/* MERN Full-Stack Workbench Switcher (Live React App | MongoDB Data | API & Server) */}
+              {isMernProject && (
+                <div className="px-2.5 py-1.5 bg-[var(--bg-muted)] border-b border-[var(--border)] flex items-center justify-between gap-2 overflow-x-auto no-scrollbar shrink-0">
+                  <div className="flex items-center gap-1">
+                    <button
+                      type="button"
+                      onClick={() => setRightWorkbenchTab('app')}
+                      className={`px-2.5 py-1 rounded text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap cursor-pointer ${
+                        rightWorkbenchTab === 'app'
+                          ? 'bg-[var(--bg-surface)] text-[var(--text-primary)] border border-[var(--border)]'
+                          : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                      }`}
+                    >
+                      <Monitor size={12} />
+                      <span>Live App</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (expressServerRef.current?.mongoInspector) {
+                          setMongoSnapshot(expressServerRef.current.mongoInspector.getSnapshot());
+                        }
+                        setRightWorkbenchTab('mongo');
+                      }}
+                      className={`px-2.5 py-1 rounded text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap cursor-pointer ${
+                        rightWorkbenchTab === 'mongo'
+                          ? 'bg-[var(--bg-surface)] text-[var(--text-primary)] border border-[var(--border)]'
+                          : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                      }`}
+                    >
+                      <Database size={12} className="text-emerald-600 dark:text-emerald-400" />
+                      <span>MongoDB ({totalMongoDocs})</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setRightWorkbenchTab('api')}
+                      className={`px-2.5 py-1 rounded text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap cursor-pointer ${
+                        rightWorkbenchTab === 'api'
+                          ? 'bg-[var(--bg-surface)] text-[var(--text-primary)] border border-[var(--border)]'
+                          : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                      }`}
+                    >
+                      <Server size={12} />
+                      <span>API &amp; Logs</span>
+                    </button>
+                  </div>
+
+                  {expressServer?.bootError && (
+                    <span className="text-[10px] font-semibold text-rose-500 whitespace-nowrap">
+                      Backend Error
+                    </span>
+                  )}
+                </div>
+              )}
+
+              {isMernProject && rightWorkbenchTab === 'mongo' && (
+                <div className="flex-1 min-h-0">
+                  <MongoCollectionsViewer
+                    snapshot={mongoSnapshot}
+                    readOnly={readOnly}
+                    onRefresh={() =>
+                      expressServerRef.current?.mongoInspector &&
+                      setMongoSnapshot(expressServerRef.current.mongoInspector.getSnapshot())
+                    }
+                    onInsertDoc={(col, doc) => {
+                      expressServerRef.current?.mongoInspector?.insertDocument(col, doc);
+                    }}
+                    onDeleteDoc={(col, id) => {
+                      expressServerRef.current?.mongoInspector?.deleteDocument(col, id);
+                    }}
+                    onClearCollection={(col) => {
+                      expressServerRef.current?.mongoInspector?.clearCollection(col);
+                    }}
+                    onResetDb={() => {
+                      expressServerRef.current?.mongoInspector?.resetDatabase();
+                    }}
+                  />
+                </div>
+              )}
+
+              {isMernProject && rightWorkbenchTab === 'api' && (
+                <div className="flex-1 min-h-0">
+                  <ExpressApiTester
+                    serverState={expressServer}
+                    logs={expressLogs}
+                    onClearLogs={() => setExpressLogs([])}
+                    onRestartServer={runExpressServer}
+                    onSendRequest={async (reqPayload) => {
+                      if (!expressServerRef.current) {
+                        return {
+                          status: 500,
+                          statusText: 'Stopped',
+                          durationMs: 0,
+                          data: { error: 'Click Run MERN first' },
+                        };
+                      }
+                      const r = await expressServerRef.current.dispatchRequest(reqPayload);
+                      if (expressServerRef.current.mongoInspector) {
+                        setMongoSnapshot(expressServerRef.current.mongoInspector.getSnapshot());
+                      }
+                      return r;
+                    }}
+                    onBackToCodeMobile={() => setMobileTab('code')}
+                  />
+                </div>
+              )}
+
+              <div
+                className={
+                  isMernProject && rightWorkbenchTab !== 'app'
+                    ? 'hidden'
+                    : 'flex flex-col flex-1 min-h-0'
+                }
+              >
               {/* Live Output Header */}
               <div className="px-3 py-2 bg-[var(--bg-muted)]/70 border-b border-[var(--border)] text-xs font-semibold text-[var(--text-secondary)] flex justify-between items-center gap-2 shrink-0">
                 <div className="flex items-center gap-2">
@@ -2044,6 +2605,7 @@ export default function WebIDE({
                   </div>
                 </div>
               )}
+              </div>
             </>
           )}
         </div>

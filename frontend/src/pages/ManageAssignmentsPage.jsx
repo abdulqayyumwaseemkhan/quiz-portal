@@ -243,8 +243,10 @@ const ManageAssignmentsPage = () => {
                   value={formData.projectType}
                   onChange={(e) => setFormData({ ...formData, projectType: e.target.value })}
                 >
+                  <option value="mern">MERN Full-Stack Project (React + Express + MongoDB IDE / ZIP / Live)</option>
                   <option value="react">React Project (Vite Web IDE / Live Vercel / GitHub / ZIP)</option>
                   <option value="node">Node.js + Express Project (Express Web IDE / API / GitHub / ZIP)</option>
+                  <option value="python">Python 3 Project (Python Web IDE / .py Script / ZIP)</option>
                   <option value="vanilla">Web Project (HTML/CSS/JS / Live / ZIP)</option>
                   <option value="document">General Document / Media</option>
                 </select>

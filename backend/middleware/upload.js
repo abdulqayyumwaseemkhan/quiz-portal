@@ -33,11 +33,15 @@ const assignmentAllowedMimetypes = [
   'application/zip',
   'application/x-zip-compressed',
   'multipart/x-zip',
-  // Documents & Text
+  // Documents, Code & Text
   'application/pdf',
   'application/msword',
   'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
   'text/plain',
+  'text/x-python',
+  'text/x-script.python',
+  'application/x-python-code',
+  'application/json',
   // Presentations
   'application/vnd.ms-powerpoint',
   'application/vnd.openxmlformats-officedocument.presentationml.presentation',
@@ -58,12 +62,12 @@ const assignmentAllowedMimetypes = [
 ];
 
 const assignmentAllowedExtensions =
-  /\.(zip|pdf|doc|docx|txt|ppt|pptx|xls|xlsx|csv|png|jpg|jpeg|webp|svg|gif|mp4|webm)$/i;
+  /\.(zip|py|ipynb|pdf|doc|docx|txt|ppt|pptx|xls|xlsx|csv|png|jpg|jpeg|webp|svg|gif|mp4|webm)$/i;
 
 const assignmentUpload = createUpload(
   assignmentAllowedMimetypes,
   assignmentAllowedExtensions,
-  'Unsupported file format! Allowed: zip, pdf, doc/docx, ppt/pptx, xls/xlsx, csv, png/jpg/webp/svg, mp4/webm.',
+  'Unsupported file format! Allowed: zip, py, ipynb, pdf, doc/docx, ppt/pptx, xls/xlsx, csv, png/jpg/webp/svg, mp4/webm.',
   4 // 4 MB limit (Vercel Serverless Function payload cap is 4.5MB)
 );
 

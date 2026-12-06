@@ -1,6 +1,6 @@
 import React, { useState, useMemo, useEffect, useCallback, useRef } from 'react';
 import { useNavigate, useSearchParams, Link } from 'react-router-dom';
-import { Code2, RotateCcw, Layers, Server, ArrowLeft, Lock } from 'lucide-react';
+import { Code2, RotateCcw, Layers, Server, ArrowLeft, Lock, Terminal, Database } from 'lucide-react';
 import StudentNavbar from '../components/StudentNavbar';
 import WebIDE from '../components/WebIDE/WebIDE';
 import API from '../api';
@@ -9,11 +9,13 @@ import { useLiveRefresh } from '../utils/liveSync';
 import toast from 'react-hot-toast';
 
 function normalizeIdeSettings(raw = {}) {
-  const validStacks = ['vanilla', 'react', 'node'];
+  const validStacks = ['vanilla', 'react', 'node', 'python', 'mern'];
   return {
     enableHtmlPracticeIde: raw?.enableHtmlPracticeIde !== false,
     enableReactPracticeIde: raw?.enableReactPracticeIde !== false,
     enableNodePracticeIde: Boolean(raw?.enableNodePracticeIde),
+    enablePythonPracticeIde: Boolean(raw?.enablePythonPracticeIde),
+    enableMernPracticeIde: Boolean(raw?.enableMernPracticeIde),
     defaultPracticeStack: validStacks.includes(raw?.defaultPracticeStack)
       ? raw.defaultPracticeStack
       : 'vanilla',
@@ -25,6 +27,8 @@ function resolveAllowedStack(settings, requestedStack, isAdminUser, currentStack
     vanilla: Boolean(settings.enableHtmlPracticeIde || isAdminUser),
     react: Boolean(settings.enableReactPracticeIde || isAdminUser),
     node: Boolean(settings.enableNodePracticeIde || isAdminUser),
+    python: Boolean(settings.enablePythonPracticeIde || isAdminUser),
+    mern: Boolean(settings.enableMernPracticeIde || isAdminUser),
   };
 
   if (requestedStack && allowedMap[requestedStack]) return requestedStack;
@@ -32,7 +36,7 @@ function resolveAllowedStack(settings, requestedStack, isAdminUser, currentStack
   if (settings.defaultPracticeStack && allowedMap[settings.defaultPracticeStack]) {
     return settings.defaultPracticeStack;
   }
-  return ['vanilla', 'react', 'node'].find((s) => allowedMap[s]) || 'vanilla';
+  return ['vanilla', 'react', 'node', 'python', 'mern'].find((s) => allowedMap[s]) || 'vanilla';
 }
 
 const StudentPracticeIdePage = () => {
@@ -122,7 +126,10 @@ const StudentPracticeIdePage = () => {
   const canAccessHtml = ideSettings.enableHtmlPracticeIde || isAdminUser;
   const canAccessReact = ideSettings.enableReactPracticeIde || isAdminUser;
   const canAccessNode = ideSettings.enableNodePracticeIde || isAdminUser;
-  const anyStackAvailable = canAccessHtml || canAccessReact || canAccessNode;
+  const canAccessPython = ideSettings.enablePythonPracticeIde || isAdminUser;
+  const canAccessMern = ideSettings.enableMernPracticeIde || isAdminUser;
+  const anyStackAvailable =
+    canAccessHtml || canAccessReact || canAccessNode || canAccessPython || canAccessMern;
   const workspaceOwnerId = student?.studentId || `admin_${admin?._id || 'preview'}`;
 
   const handleSelectStack = (nextStack) => {
@@ -138,6 +145,7 @@ const StudentPracticeIdePage = () => {
     localStorage.removeItem(`ide_draft_${workspaceOwnerId}_practice_${projectType}_v3`);
     localStorage.removeItem(`ide_draft_${workspaceOwnerId}_practice_${projectType}_v2`);
     localStorage.removeItem(`ide_draft_${workspaceOwnerId}_practice_${projectType}`);
+    localStorage.removeItem(`ide_mongodb_v1_${workspaceOwnerId}_practice_${projectType}`);
     setResetKey((k) => k + 1);
     toast.success('Workspace reset to default starter structure!');
   };
@@ -236,6 +244,46 @@ const StudentPracticeIdePage = () => {
                   <Server size={13} />
                   <span>Node + Express</span>
                   {!ideSettings.enableNodePracticeIde && isAdminUser && (
+                    <span className="text-[9px] px-1.5 py-0.2 rounded academic-badge-warning font-semibold">
+                      Hidden
+                    </span>
+                  )}
+                </button>
+              )}
+
+              {canAccessPython && (
+                <button
+                  type="button"
+                  onClick={() => handleSelectStack('python')}
+                  className={`px-2.5 sm:px-3 py-1 rounded font-medium transition-colors flex items-center gap-1.5 whitespace-nowrap cursor-pointer ${
+                    projectType === 'python'
+                      ? 'bg-[var(--bg-surface)] text-[var(--text-primary)] font-semibold border border-[var(--border)]'
+                      : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                  }`}
+                >
+                  <Terminal size={13} />
+                  <span>Python 3</span>
+                  {!ideSettings.enablePythonPracticeIde && isAdminUser && (
+                    <span className="text-[9px] px-1.5 py-0.2 rounded academic-badge-warning font-semibold">
+                      Hidden
+                    </span>
+                  )}
+                </button>
+              )}
+
+              {canAccessMern && (
+                <button
+                  type="button"
+                  onClick={() => handleSelectStack('mern')}
+                  className={`px-2.5 sm:px-3 py-1 rounded font-medium transition-colors flex items-center gap-1.5 whitespace-nowrap cursor-pointer ${
+                    projectType === 'mern'
+                      ? 'bg-[var(--bg-surface)] text-[var(--text-primary)] font-semibold border border-[var(--border)]'
+                      : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                  }`}
+                >
+                  <Database size={13} />
+                  <span>MERN Stack</span>
+                  {!ideSettings.enableMernPracticeIde && isAdminUser && (
                     <span className="text-[9px] px-1.5 py-0.2 rounded academic-badge-warning font-semibold">
                       Hidden
                     </span>

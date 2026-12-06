@@ -407,6 +407,29 @@ function buildEs7Snippets(componentName = 'MyComponent') {
       snippet:
         "${1:router}.post('${2:/}', (req, res) => {\n\tconst body = req.body;\n\t$0\n\tres.status(201).json({ created: body });\n});",
     },
+
+    // --- MERN / Mongoose & JWT Helpers ---
+    {
+      prefix: 'mschema',
+      detail: 'Mongoose Schema & Model',
+      desc: 'Creates a Mongoose Schema and exports Model with timestamps',
+      snippet:
+        "const mongoose = require('mongoose');\n\nconst ${1:item}Schema = new mongoose.Schema(\n\t{\n\t\t${2:title}: {\n\t\t\ttype: String,\n\t\t\trequired: true,\n\t\t\ttrim: true,\n\t\t},\n\t\t$0\n\t},\n\t{ timestamps: true }\n);\n\nmodule.exports = mongoose.model('${3:Item}', ${1:item}Schema);",
+    },
+    {
+      prefix: 'mcrud',
+      detail: 'Express + Mongoose CRUD Router',
+      desc: 'Full GET, POST, PUT, DELETE Mongoose router boilerplate',
+      snippet:
+        "const express = require('express');\nconst router = express.Router();\nconst ${1:Item} = require('../models/${1:Item}');\n\nrouter.get('/', async (req, res) => {\n\tconst items = await ${1:Item}.find().sort('-createdAt');\n\tres.json(items);\n});\n\nrouter.post('/', async (req, res) => {\n\tconst created = await ${1:Item}.create(req.body);\n\tres.status(201).json(created);\n});\n\nrouter.put('/:id', async (req, res) => {\n\tconst updated = await ${1:Item}.findByIdAndUpdate(req.params.id, req.body, { new: true });\n\tres.json(updated);\n});\n\nrouter.delete('/:id', async (req, res) => {\n\tawait ${1:Item}.findByIdAndDelete(req.params.id);\n\tres.json({ message: 'Deleted' });\n});\n\nmodule.exports = router;",
+    },
+    {
+      prefix: 'jwtauth',
+      detail: 'JWT Auth Middleware',
+      desc: 'Express middleware verifying Bearer JWT token',
+      snippet:
+        "const jwt = require('jsonwebtoken');\n\nfunction protect(req, res, next) {\n\tconst auth = req.headers.authorization || '';\n\tif (!auth.startsWith('Bearer ')) {\n\t\treturn res.status(401).json({ message: 'Not authorized, missing token' });\n\t}\n\ttry {\n\t\tconst token = auth.split(' ')[1];\n\t\treq.user = jwt.verify(token, process.env.JWT_SECRET || 'dev_secret');\n\t\tnext();\n\t} catch (err) {\n\t\tres.status(401).json({ message: 'Invalid or expired token' });\n\t}\n}",
+    },
   ];
 }
 
@@ -669,6 +692,133 @@ export function registerMonacoSnippets(monaco) {
         sortText: '00_css_' + String(idx).padStart(3, '0'),
         detail: `CSS: ${item.desc}`,
       }));
+
+      return { suggestions };
+    },
+  });
+
+  // 4. Python 3 Snippets & Workspace Module Import Suggestions
+  const PYTHON_SNIPPETS = [
+    {
+      prefix: 'def',
+      detail: 'Python Function',
+      desc: 'def function_name(params): ...',
+      snippet: 'def ${1:function_name}(${2:params}):\n    ${0:pass}',
+    },
+    {
+      prefix: 'adef',
+      detail: 'Async Python Function',
+      desc: 'async def function_name(params): ...',
+      snippet: 'async def ${1:fetch_data}(${2:params}):\n    ${0:pass}',
+    },
+    {
+      prefix: 'class',
+      detail: 'Python Class with __init__',
+      desc: 'Class definition with constructor',
+      snippet:
+        'class ${1:Student}:\n    def __init__(self, ${2:name}):\n        self.${2:name} = ${2:name}\n        $0\n\n    def __repr__(self):\n        return f"${1:Student}({self.${2:name}})"',
+    },
+    {
+      prefix: 'ifmain',
+      detail: 'if __name__ == "__main__":',
+      desc: 'Python script entry-point guard',
+      snippet: 'def main():\n    ${0:print("Hello Python!")}\n\n\nif __name__ == "__main__":\n    main()',
+    },
+    {
+      prefix: 'for',
+      detail: 'For Loop',
+      desc: 'for item in iterable:',
+      snippet: 'for ${1:item} in ${2:items}:\n    $0',
+    },
+    {
+      prefix: 'fori',
+      detail: 'For Range Loop',
+      desc: 'for i in range(n):',
+      snippet: 'for ${1:i} in range(${2:10}):\n    $0',
+    },
+    {
+      prefix: 'enu',
+      detail: 'Enumerate Loop',
+      desc: 'for index, item in enumerate(items):',
+      snippet: 'for ${1:idx}, ${2:item} in enumerate(${3:items}):\n    $0',
+    },
+    {
+      prefix: 'try',
+      detail: 'Try / Except Block',
+      desc: 'try ... except Exception as err:',
+      snippet: 'try:\n    $0\nexcept ${1:Exception} as ${2:err}:\n    print(f"Error: {${2:err}}")',
+    },
+    {
+      prefix: 'with',
+      detail: 'Read/Write File (with open)',
+      desc: 'Context manager for safe file I/O',
+      snippet: 'with open("${1:data.txt}", "${2:r}", encoding="utf-8") as ${3:f}:\n    ${0:content = f.read()}',
+    },
+    {
+      prefix: 'lcomp',
+      detail: 'List Comprehension',
+      desc: '[expr for x in items if cond]',
+      snippet: '[${1:x} for ${1:x} in ${2:items}]',
+    },
+    {
+      prefix: 'dcomp',
+      detail: 'Dict Comprehension',
+      desc: '{k: v for k, v in items}',
+      snippet: '{${1:k}: ${2:v} for ${1:k}, ${2:v} in ${3:items}}',
+    },
+    {
+      prefix: 'inp',
+      detail: 'Interactive input()',
+      desc: 'Prompt user input from Python console',
+      snippet: '${1:value} = input("${2:Enter value: }")$0',
+    },
+  ];
+
+  monaco.languages.registerCompletionItemProvider('python', {
+    provideCompletionItems: (model, position) => {
+      const uriPath = (model.uri?.path || '').replace(/^\/+/, '');
+      const word = model.getWordUntilPosition(position);
+      const range = {
+        startLineNumber: position.lineNumber,
+        endLineNumber: position.lineNumber,
+        startColumn: word.startColumn,
+        endColumn: word.endColumn,
+      };
+
+      const suggestions = PYTHON_SNIPPETS.map((s, idx) => ({
+        label: s.prefix,
+        kind: monaco.languages.CompletionItemKind.Snippet,
+        detail: s.detail,
+        documentation: s.desc,
+        insertText: s.snippet,
+        insertTextRules: monaco.languages.CompletionItemInsertTextRule.InsertAsSnippet,
+        range,
+        sortText: '00_py_' + String(idx).padStart(3, '0'),
+      }));
+
+      // Suggest importing sibling .py modules from workspace
+      const allFiles = workspaceFilesGetter() || {};
+      Object.keys(allFiles).forEach((filePath) => {
+        if (
+          filePath === uriPath ||
+          !filePath.endsWith('.py') ||
+          allFiles[filePath]?.isEducational ||
+          filePath.startsWith('.venv/')
+        ) {
+          return;
+        }
+        const dottedMod = filePath.replace(/\.py$/, '').replace(/\//g, '.');
+        suggestions.push({
+          label: `from ${dottedMod} import ...`,
+          filterText: `from ${dottedMod} import`,
+          kind: monaco.languages.CompletionItemKind.Module,
+          detail: `Workspace module (${filePath})`,
+          insertText: `from ${dottedMod} import \${1:*}$0`,
+          insertTextRules: monaco.languages.CompletionItemInsertTextRule.InsertAsSnippet,
+          range,
+          sortText: '01_pymod_' + dottedMod,
+        });
+      });
 
       return { suggestions };
     },
