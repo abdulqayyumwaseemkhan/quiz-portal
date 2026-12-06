@@ -1,26 +1,77 @@
-// Virtual ES Module & JSX Bundler for React Vite / Legacy React projects in WebIDE
+// Virtual ES Module & JSX/TSX Bundler for Vite React, Create React App (CRA), and WebIDE Projects
 // Supports nested folders inside src/, default & named imports/exports, relative paths (./, ../),
-// @/ alias -> /src/, CSS imports, JSON imports, image asset imports, and pinpoint error reporting.
+// @/ alias -> /src/, CSS/SCSS imports, Tailwind CSS, SVG & image imports, JSON imports,
+// dynamic external npm package loading via esm.sh, and Blob-safe React Router!
 
 function escapeScriptTag(str = '') {
   return String(str).replace(/<\/script>/gi, '<\\/script>');
 }
 
+function svgToDataUri(svgContent = '') {
+  const trimmed = String(svgContent).trim();
+  if (trimmed.startsWith('data:image/')) return trimmed;
+  return `data:image/svg+xml;utf8,${encodeURIComponent(trimmed)}`;
+}
+
+const DEFAULT_VITE_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" rx="6" fill="#526F91"/><path d="M10 16l4 4 8-8" stroke="#fff" stroke-width="3" fill="none" stroke-linecap="round"/></svg>`;
+
 export function buildReactPreviewHtml(files = {}) {
   const virtualFiles = {};
   const imageMap = {};
+  let usesTailwind = false;
+
+  // Check package.json dependencies for tailwindcss & package hints
+  let pkgDependencies = {};
+  if (files['package.json']?.content && !files['package.json']?.isEducational) {
+    try {
+      const parsedPkg = JSON.parse(files['package.json'].content);
+      pkgDependencies = {
+        ...(parsedPkg.dependencies || {}),
+        ...(parsedPkg.devDependencies || {}),
+      };
+      if (pkgDependencies.tailwindcss || pkgDependencies['@tailwindcss/vite']) {
+        usesTailwind = true;
+      }
+    } catch {
+      // ignore malformed package.json
+    }
+  }
 
   Object.entries(files).forEach(([rawPath, fileObj]) => {
-    if (!fileObj) return;
+    if (!fileObj || fileObj.isFolderKeep) return;
     const normPath = '/' + rawPath.replace(/^\/+/, '');
     if (normPath.startsWith('/node_modules/')) return;
 
     if (fileObj.isImage && fileObj.url) {
       imageMap[rawPath] = fileObj.url;
-      imageMap[rawPath.split('/').pop()] = fileObj.url;
+      imageMap[normPath] = fileObj.url;
+      const leaf = rawPath.split('/').pop();
+      if (leaf) imageMap[leaf] = fileObj.url;
+      if (normPath.startsWith('/public/')) {
+        const rootPublicAlias = normPath.slice('/public'.length);
+        imageMap[rootPublicAlias] = fileObj.url;
+        virtualFiles[rootPublicAlias] = { type: 'image', url: fileObj.url };
+      }
       virtualFiles[normPath] = {
         type: 'image',
         url: fileObj.url,
+      };
+      return;
+    }
+
+    // Handle .svg files as importable image URLs (just like Vite `import reactLogo from './assets/react.svg'`)
+    if (normPath.toLowerCase().endsWith('.svg')) {
+      const dataUrl = svgToDataUri(fileObj.content || DEFAULT_VITE_SVG);
+      imageMap[rawPath] = dataUrl;
+      imageMap[normPath] = dataUrl;
+      if (normPath.startsWith('/public/')) {
+        const rootPublicAlias = normPath.slice('/public'.length);
+        imageMap[rootPublicAlias] = dataUrl;
+        virtualFiles[rootPublicAlias] = { type: 'image', url: dataUrl };
+      }
+      virtualFiles[normPath] = {
+        type: 'image',
+        url: dataUrl,
       };
       return;
     }
@@ -34,52 +85,86 @@ export function buildReactPreviewHtml(files = {}) {
       return;
     }
 
+    const content = fileObj.content || '';
+    if (
+      (normPath.endsWith('.css') || normPath.endsWith('.scss')) &&
+      (content.includes('@tailwind') || content.includes('tailwindcss'))
+    ) {
+      usesTailwind = true;
+    }
+
     virtualFiles[normPath] = {
       type: 'code',
-      content: fileObj.content || '',
+      content,
     };
   });
 
-  // Prepare HTML shell (strip Vite module script tag since our virtual bundler boots entry)
-  let rawHtml =
-    files['index.html']?.content ||
-    '<!DOCTYPE html><html><head><meta charset="UTF-8" /></head><body><div id="root"></div></body></html>';
-
-  rawHtml = rawHtml.replace(
-    /<script\b[^>]*src=['"][^'"]*(?:main|index)\.(?:jsx|tsx|js|ts)['"][^>]*>\s*<\/script>/gi,
-    ''
-  );
-
-  // Replace direct image filename references in index.html
-  Object.entries(imageMap).forEach(([name, url]) => {
-    if (!name) return;
-    const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    rawHtml = rawHtml.replace(new RegExp(escaped, 'g'), url);
-  });
-
-  // Determine entry module (/src/main.jsx for Vite template, or /index.jsx for legacy assignments)
-  let entryPath = '/src/main.jsx';
-  if (!virtualFiles[entryPath]) {
-    const candidates = [
-      '/src/main.jsx',
-      '/src/index.jsx',
-      '/src/main.js',
-      '/index.jsx',
-      '/main.jsx',
-      '/src/App.jsx',
-      '/App.jsx',
-    ];
-    entryPath = candidates.find((c) => Boolean(virtualFiles[c])) || Object.keys(virtualFiles)[0] || '/src/main.jsx';
+  // Fallback /vite.svg if referenced by default Vite starter projects
+  if (!virtualFiles['/vite.svg']) {
+    const fallbackSvgUrl = svgToDataUri(DEFAULT_VITE_SVG);
+    virtualFiles['/vite.svg'] = { type: 'image', url: fallbackSvgUrl };
+    imageMap['/vite.svg'] = fallbackSvgUrl;
   }
 
-  // Also collect global fallback styles if project doesn't explicitly import CSS (legacy support)
+  // Prepare HTML shell (strip Vite/CRA module script tags since our virtual bundler boots entry)
+  let rawHtml =
+    files['index.html']?.content ||
+    files['public/index.html']?.content ||
+    '<!DOCTYPE html><html><head><meta charset="UTF-8" /></head><body><div id="root"></div></body></html>';
+
+  rawHtml = rawHtml
+    .replace(/%PUBLIC_URL%/g, '')
+    .replace(
+      /<script\b[^>]*src=['"][^'"]*(?:main|index)\.(?:jsx|tsx|js|ts)['"][^>]*>\s*<\/script>/gi,
+      ''
+    );
+
+  // Ensure a #root mount point exists in rawHtml
+  if (!/id=['"]root['"]/i.test(rawHtml)) {
+    if (/<\/body>/i.test(rawHtml)) {
+      rawHtml = rawHtml.replace(/<\/body>/i, '<div id="root"></div></body>');
+    } else {
+      rawHtml += '<div id="root"></div>';
+    }
+  }
+
+  // Determine entry module (supports Vite JSX/TSX, Create React App src/index.js, and legacy flat projects)
+  const entryCandidates = [
+    '/src/main.jsx',
+    '/src/main.tsx',
+    '/src/index.jsx',
+    '/src/index.tsx',
+    '/src/index.js',
+    '/src/main.js',
+    '/index.jsx',
+    '/main.jsx',
+    '/index.js',
+    '/src/App.jsx',
+    '/src/App.tsx',
+    '/src/App.js',
+    '/App.jsx',
+  ];
+  const entryPath =
+    entryCandidates.find((c) => Boolean(virtualFiles[c])) ||
+    Object.keys(virtualFiles).find((k) => /\.(jsx|tsx|js|ts)$/.test(k)) ||
+    '/src/main.jsx';
+
   const legacyGlobalCss =
-    (!virtualFiles['/src/main.jsx'] && (files['style.css']?.content || files['styles.css']?.content)) || '';
+    (!virtualFiles['/src/main.jsx'] &&
+      !virtualFiles['/src/index.js'] &&
+      (files['style.css']?.content || files['styles.css']?.content)) ||
+    '';
 
   const serializedFs = escapeScriptTag(JSON.stringify(virtualFiles));
   const serializedImages = escapeScriptTag(JSON.stringify(imageMap));
+  const serializedPkgDeps = escapeScriptTag(JSON.stringify(pkgDependencies));
+
+  const tailwindTag = usesTailwind
+    ? '<script src="https://cdn.tailwindcss.com"></script>'
+    : '';
 
   return `${rawHtml}
+${tailwindTag}
 <style id="__legacy_global_css__">${legacyGlobalCss}</style>
 <style>
   #__ide_error_overlay__ {
@@ -87,14 +172,14 @@ export function buildReactPreviewHtml(files = {}) {
     position: fixed;
     inset: 12px;
     z-index: 99999;
-    background: rgba(15, 23, 42, 0.97);
-    color: #f8fafc;
-    border: 1px solid #ef4444;
-    border-radius: 12px;
+    background: rgba(23, 31, 41, 0.98);
+    color: #e6ebf1;
+    border: 1px solid #cf7e7c;
+    border-radius: 8px;
     padding: 18px 20px;
     font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
     overflow: auto;
-    box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45);
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
   }
   #__ide_error_overlay__ h3 {
     color: #f87171;
@@ -122,9 +207,7 @@ export function buildReactPreviewHtml(files = {}) {
     "react": "https://esm.sh/react@18.3.1",
     "react-dom": "https://esm.sh/react-dom@18.3.1",
     "react-dom/client": "https://esm.sh/react-dom@18.3.1/client",
-    "react/jsx-runtime": "https://esm.sh/react@18.3.1/jsx-runtime",
-    "react-router-dom": "https://esm.sh/react-router-dom@6.28.0?deps=react@18.3.1,react-dom@18.3.1",
-    "lucide-react": "https://esm.sh/lucide-react@0.460.0?deps=react@18.3.1"
+    "react/jsx-runtime": "https://esm.sh/react@18.3.1/jsx-runtime"
   }
 }
 </script>
@@ -183,32 +266,82 @@ export function buildReactPreviewHtml(files = {}) {
 
   const React = ReactPkg.default || ReactPkg;
   window.React = React;
+  window.process = window.process || { env: { NODE_ENV: 'development', PUBLIC_URL: '' } };
 
   const VFS = ${serializedFs};
   const IMAGES = ${serializedImages};
+  const PKG_DEPS = ${serializedPkgDeps};
   const ENTRY = ${JSON.stringify(entryPath)};
-
-  // Preload optional external packages only if student code actually imports them
-  const allCode = Object.values(VFS)
-    .filter((f) => f.type === 'code')
-    .map((f) => f.content)
-    .join('\\n');
 
   const externalRegistry = {
     'react': ReactPkg.default ? { ...ReactPkg, __esModule: true, default: ReactPkg.default } : { ...ReactPkg, __esModule: true, default: ReactPkg },
-    'react-dom': ReactDOMPkg,
+    'react-dom': ReactDOMPkg.default ? { ...ReactDOMPkg, __esModule: true, default: ReactDOMPkg.default } : { ...ReactDOMPkg, __esModule: true, default: ReactDOMPkg },
     'react-dom/client': ReactDOMClientPkg,
   };
 
-  try {
-    if (/['"]lucide-react['"]/.test(allCode)) {
-      externalRegistry['lucide-react'] = await import('lucide-react');
+  // Scan student source files for bare external npm imports (e.g. axios, lucide-react, react-icons/fa, framer-motion, react-router-dom)
+  // so extracted ZIP projects without node_modules automatically resolve their npm packages from esm.sh!
+  const discoveredSpecs = new Set();
+  const importRegex = /(?:import\\s+(?:[^'"]+\\s+from\\s+)?|export\\s+[^'"]+\\s+from\\s+|require\\s*\\(\\s*)['"]([^'"]+)['"]/g;
+
+  Object.entries(VFS).forEach(([filePath, fileEntry]) => {
+    if (fileEntry.type !== 'code' || !/\\.(jsx?|tsx?|mjs|cjs)$/.test(filePath)) return;
+    let match;
+    while ((match = importRegex.exec(fileEntry.content)) !== null) {
+      const spec = match[1].trim();
+      if (
+        !spec ||
+        spec.startsWith('./') ||
+        spec.startsWith('../') ||
+        spec.startsWith('/') ||
+        spec.startsWith('@/') ||
+        spec.endsWith('.css') ||
+        spec.endsWith('.scss') ||
+        spec.endsWith('.svg') ||
+        spec.endsWith('.png') ||
+        spec.endsWith('.jpg') ||
+        spec.endsWith('.jpeg') ||
+        spec.endsWith('.webp') ||
+        externalRegistry[spec]
+      ) {
+        continue;
+      }
+      discoveredSpecs.add(spec);
     }
-    if (/['"]react-router-dom['"]/.test(allCode)) {
-      externalRegistry['react-router-dom'] = await import('react-router-dom');
-    }
-  } catch (pkgErr) {
-    console.warn('Optional package load warning:', pkgErr.message);
+  });
+
+  if (discoveredSpecs.size > 0) {
+    await Promise.all(
+      Array.from(discoveredSpecs).map(async (spec) => {
+        try {
+          // Determine root package name (e.g. '@mui/material/Button' -> '@mui/material', 'react-icons/fa' -> 'react-icons')
+          const parts = spec.split('/');
+          const pkgName = spec.startsWith('@') ? parts.slice(0, 2).join('/') : parts[0];
+          const subPath = spec.slice(pkgName.length);
+          const rawVer = PKG_DEPS[pkgName] ? String(PKG_DEPS[pkgName]).replace(/^[~^>=<\\s]+/, '') : '';
+          const versionSegment = rawVer && /^\\d/.test(rawVer) ? '@' + rawVer : '';
+          const cdnUrl = \`https://esm.sh/\${pkgName}\${versionSegment}\${subPath}?deps=react@18.3.1,react-dom@18.3.1\`;
+
+          const mod = await import(cdnUrl);
+          if (spec === 'react-router-dom' && (window.location.protocol === 'blob:' || window.location.protocol === 'about:')) {
+            // Inside a Blob URL iframe, pathname is a UUID rather than '/', so BrowserRouter won't match <Route path="/" />.
+            // Transparently aliasing BrowserRouter to MemoryRouter ensures multi-page React Router student apps render '/' out-of-the-box!
+            externalRegistry[spec] = {
+              ...mod,
+              BrowserRouter: mod.MemoryRouter || mod.BrowserRouter,
+              __esModule: true,
+              default: mod.default || mod,
+            };
+          } else {
+            externalRegistry[spec] = mod.default
+              ? { ...mod, __esModule: true, default: mod.default }
+              : { ...mod, __esModule: true, default: mod };
+          }
+        } catch (cdnErr) {
+          console.warn(\`Could not load external package "\${spec}" from CDN:\`, cdnErr.message);
+        }
+      })
+    );
   }
 
   function normalizePath(parts) {
@@ -237,13 +370,18 @@ export function buildReactPreviewHtml(files = {}) {
     const candidates = [
       basePath,
       basePath + '.jsx',
-      basePath + '.js',
       basePath + '.tsx',
+      basePath + '.js',
       basePath + '.ts',
       basePath + '.json',
       basePath + '.css',
+      basePath + '.scss',
+      basePath + '.svg',
       basePath + '/index.jsx',
+      basePath + '/index.tsx',
       basePath + '/index.js',
+      basePath + '/index.ts',
+      '/public' + basePath,
     ];
 
     for (const c of candidates) {
@@ -255,14 +393,10 @@ export function buildReactPreviewHtml(files = {}) {
   const moduleCache = {};
   const injectedStyles = new Set();
 
-  function replaceImageRefs(source) {
-    let out = source;
-    Object.entries(IMAGES).forEach(([imgName, url]) => {
-      if (!imgName) return;
-      const escaped = imgName.replace(/[.*+?^$\{}()|[\\]\\\\]/g, '\\\\$&');
-      out = out.replace(new RegExp(escaped, 'g'), url);
-    });
-    return out;
+  function cleanTailwindDirectives(cssText = '') {
+    return cssText
+      .replace(/@tailwind\\s+(?:base|components|utilities)\\s*;/g, '')
+      .replace(/@import\\s+['"]tailwindcss['"]\\s*;/g, '');
   }
 
   function requireVirtual(fromFile, request) {
@@ -273,7 +407,7 @@ export function buildReactPreviewHtml(files = {}) {
     const resolved = resolveModulePath(fromFile, request);
     if (resolved.external) {
       throw new Error(
-        \`External package "\${resolved.id}" is not pre-bundled in offline sandbox. Supported packages: react, react-dom/client, lucide-react, react-router-dom.\`
+        \`External package "\${resolved.id}" could not be loaded. Check package spelling or internet connection.\`
       );
     }
 
@@ -289,11 +423,11 @@ export function buildReactPreviewHtml(files = {}) {
       return mod.exports;
     }
 
-    if (targetPath.endsWith('.css')) {
+    if (targetPath.endsWith('.css') || targetPath.endsWith('.scss')) {
       if (!injectedStyles.has(targetPath)) {
         const styleEl = document.createElement('style');
         styleEl.setAttribute('data-file', targetPath);
-        styleEl.textContent = replaceImageRefs(entry.content);
+        styleEl.textContent = cleanTailwindDirectives(entry.content);
         document.head.appendChild(styleEl);
         injectedStyles.add(targetPath);
       }
@@ -304,23 +438,28 @@ export function buildReactPreviewHtml(files = {}) {
 
     if (targetPath.endsWith('.json')) {
       const parsed = JSON.parse(entry.content || '{}');
-      const mod = { exports: parsed };
+      const mod = { exports: { __esModule: true, default: parsed, ...parsed } };
       moduleCache[targetPath] = mod;
       return mod.exports;
     }
 
     let compiledCode = '';
     try {
-      const preprocessed = replaceImageRefs(entry.content).replace(
+      const preprocessed = entry.content.replace(
         /import\\.meta\\.env/g,
-        '({ MODE: "development", DEV: true, PROD: false, VITE_APP_NAME: "React Practice App" })'
+        '({ MODE: "development", DEV: true, PROD: false, BASE_URL: "/", VITE_APP_NAME: "React App" })'
       );
+      const isTs = targetPath.endsWith('.ts') || targetPath.endsWith('.tsx');
+      const presets = [
+        ['react', { runtime: 'classic' }],
+        ['env', { modules: 'commonjs' }],
+      ];
+      if (isTs) {
+        presets.unshift(['typescript', { isTSX: targetPath.endsWith('.tsx'), allExtensions: true }]);
+      }
       compiledCode = window.Babel.transform(preprocessed, {
         filename: targetPath.slice(1),
-        presets: [
-          ['react', { runtime: 'classic' }],
-          ['env', { modules: 'commonjs' }],
-        ],
+        presets,
       }).code;
     } catch (compileErr) {
       compileErr.message = \`[\${targetPath.slice(1)}] \\n\` + compileErr.message;
@@ -345,8 +484,8 @@ export function buildReactPreviewHtml(files = {}) {
 
     const entryExports = requireVirtual('/', '.' + ENTRY);
 
-    // If user selected App.jsx directly without main.jsx/index.jsx, mount it automatically
-    if ((ENTRY.endsWith('App.jsx') || ENTRY.endsWith('App.js')) && document.getElementById('root')?.innerHTML === '') {
+    // If project only had App.jsx/App.tsx/App.js without main.jsx/index.js, mount it automatically
+    if (/App\\.(jsx?|tsx?)$/.test(ENTRY) && document.getElementById('root')?.innerHTML === '') {
       const RootComp = entryExports.default || entryExports.App;
       if (typeof RootComp === 'function') {
         ReactDOMClientPkg.createRoot(document.getElementById('root')).render(React.createElement(RootComp));

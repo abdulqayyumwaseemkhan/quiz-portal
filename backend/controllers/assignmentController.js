@@ -7,13 +7,20 @@ const { Readable } = require('stream');
 const { getAdminScope } = require('../middleware/auth');
 
 // --- Helper for Cloudinary Buffer Upload ---
-const uploadToCloudinary = (buffer, folder, originalFilename) => {
+const uploadToCloudinary = (buffer, folder, originalFilename = 'submission') => {
+  const safeName = originalFilename.replace(/[^a-zA-Z0-9._-]/g, '_');
+  const dotIdx = safeName.lastIndexOf('.');
+  const publicId =
+    dotIdx > 0
+      ? `${safeName.slice(0, dotIdx)}_${Date.now()}${safeName.slice(dotIdx)}`
+      : `${safeName}_${Date.now()}`;
+
   return new Promise((resolve, reject) => {
     const stream = cloudinary.uploader.upload_stream(
       {
         resource_type: 'raw',
         folder,
-        public_id: `${originalFilename.replace(/[^a-zA-Z0-9._-]/g, '_')}_${Date.now()}`,
+        public_id: publicId,
       },
       (error, result) => {
         if (error) reject(error);

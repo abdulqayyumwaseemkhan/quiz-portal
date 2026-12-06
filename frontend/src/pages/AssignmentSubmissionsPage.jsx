@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import * as XLSX from 'xlsx';
 import API from '../api';
 import Navbar from '../components/AdminNavbar';
@@ -85,6 +85,14 @@ function ensureHttpsUrl(raw = '') {
 function isGitHubRepoUrl(url = '') {
   const clean = ensureHttpsUrl(url);
   return /^https?:\/\/(www\.)?github\.com\/[^/]+\/[^/]+/i.test(clean);
+}
+
+function isZipSubmission(sub) {
+  if (!sub?.fileUrl) return false;
+  return (
+    sub.fileUrl.toLowerCase().includes('.zip') ||
+    Boolean(sub.originalFileName && sub.originalFileName.toLowerCase().endsWith('.zip'))
+  );
 }
 
 function getVideoEmbedUrl(url) {
@@ -294,35 +302,47 @@ const AssignmentSubmissionsPage = () => {
     );
   };
 
+  const activeExtractTargetRef = useRef(null);
+
   const handleExtractZipSubmission = async (fileUrl) => {
     if (!fileUrl) return;
+    activeExtractTargetRef.current = fileUrl;
     setExtractingSource(true);
     const toastId = toast.loading('Extracting ZIP submission into Web IDE...');
     try {
       const filesObj = await extractRemoteZipToProjectFiles(fileUrl);
-      setExtractedProjectData(filesObj);
-      toast.success(`Extracted ${Object.keys(filesObj).length} files! Loaded into Web IDE.`, { id: toastId });
+      if (activeExtractTargetRef.current === fileUrl) {
+        setExtractedProjectData(filesObj);
+      }
+      toast.success(`Extracted ${Object.keys(filesObj).length} source files into Web IDE`, { id: toastId });
     } catch (err) {
       console.error(err);
       toast.error('Failed to extract ZIP. Ensure file is accessible.', { id: toastId });
     } finally {
-      setExtractingSource(false);
+      if (activeExtractTargetRef.current === fileUrl) {
+        setExtractingSource(false);
+      }
     }
   };
 
   const handleExtractGitHubSubmission = async (githubUrl) => {
     if (!githubUrl) return;
+    activeExtractTargetRef.current = githubUrl;
     setExtractingSource(true);
     const toastId = toast.loading('Fetching code from GitHub...');
     try {
       const filesObj = await extractGitHubRepoToProjectFiles(githubUrl);
-      setExtractedProjectData(filesObj);
+      if (activeExtractTargetRef.current === githubUrl) {
+        setExtractedProjectData(filesObj);
+      }
       toast.success(`Loaded ${Object.keys(filesObj).length} files from GitHub!`, { id: toastId });
     } catch (err) {
       console.error(err);
       toast.error(err.message || 'Could not fetch GitHub repository files.', { id: toastId });
     } finally {
-      setExtractingSource(false);
+      if (activeExtractTargetRef.current === githubUrl) {
+        setExtractingSource(false);
+      }
     }
   };
 
@@ -379,6 +399,8 @@ const AssignmentSubmissionsPage = () => {
   const openInspectStudio = (sub) => {
     setInspectingSub(sub);
     setImageZoom(1);
+    activeExtractTargetRef.current = null;
+    setExtractingSource(false);
     // Instant cache restore if this submission's zip/repo was previously extracted (0ms, 0 Cloudinary requests)
     if (sub.fileUrl && hasCachedExtraction(sub.fileUrl)) {
       setExtractedProjectData(getCachedExtraction(sub.fileUrl));
@@ -386,6 +408,12 @@ const AssignmentSubmissionsPage = () => {
       setExtractedProjectData(getCachedExtraction(sub.githubUrl));
     } else {
       setExtractedProjectData(null);
+      const hasSeparateLive = Boolean(
+        ensureHttpsUrl(sub.liveUrl) && !isGitHubRepoUrl(sub.liveUrl)
+      );
+      if (isZipSubmission(sub) && !hasSeparateLive) {
+        handleExtractZipSubmission(sub.fileUrl);
+      }
     }
     const resolvedMax = sub.assignmentTotalMarks || sub.maxMarks || 20;
     setGradeForm({
@@ -593,6 +621,34 @@ const AssignmentSubmissionsPage = () => {
               </a>
             )}
 
+            {isZipSubmission(inspectingSub) && !extractedProjectData && (
+              <button
+                type="button"
+                onClick={() => handleExtractZipSubmission(inspectingSub.fileUrl)}
+                disabled={extractingSource}
+                className="btn-secondary py-1.5 px-3 text-xs flex items-center gap-1.5 cursor-pointer"
+                title="Extract ZIP archive and run inside Web IDE"
+              >
+                <FolderArchive size={14} className="text-[var(--accent)]" />
+                <span className="hidden sm:inline">
+                  {extractingSource ? 'Extracting ZIP...' : 'Inspect ZIP in IDE'}
+                </span>
+              </button>
+            )}
+
+            {inspectingSub.fileUrl && (
+              <a
+                href={inspectingSub.fileUrl}
+                target="_blank"
+                rel="noreferrer"
+                className="btn-secondary py-1.5 px-3 text-xs flex items-center gap-1.5"
+                title="Download submitted file"
+              >
+                <Download size={14} />
+                <span className="hidden sm:inline">Download</span>
+              </a>
+            )}
+
             {normGithub && !extractedProjectData && (
               <button
                 type="button"
@@ -662,16 +718,17 @@ const AssignmentSubmissionsPage = () => {
             {extractedProjectData || (inspectingSub.submissionType === 'ide' && inspectingSub.projectData) ? (
               <div className="flex-1 min-h-0 flex flex-col">
                 {extractedProjectData && (
-                  <div className="px-4 py-1.5 bg-indigo-50 dark:bg-indigo-950/40 border-b border-indigo-200 dark:border-indigo-900 flex items-center justify-between text-xs text-indigo-700 dark:text-indigo-300 shrink-0">
-                    <span className="font-medium">
-                      Source code loaded in Web IDE &amp; Live Preview
+                  <div className="px-4 py-1.5 bg-indigo-50 dark:bg-indigo-950/40 border-b border-indigo-200 dark:border-indigo-900 flex items-center justify-between gap-2 text-xs text-indigo-700 dark:text-indigo-300 shrink-0">
+                    <span className="font-medium truncate">
+                      Extracted Project ({Object.keys(extractedProjectData).length} files
+                      {inspectingSub.originalFileName ? ` · ${inspectingSub.originalFileName}` : ''}) — Explorer &amp; Live Output
                     </span>
                     <button
                       type="button"
                       onClick={() => setExtractedProjectData(null)}
-                      className="text-xs font-semibold hover:underline cursor-pointer"
+                      className="text-xs font-semibold hover:underline cursor-pointer shrink-0"
                     >
-                      {activeLiveUrl ? '← Back to Live Deployed App' : 'Close Extracted Code'}
+                      {activeLiveUrl ? '← Back to Live Deployed App' : 'Close Extracted View'}
                     </button>
                   </div>
                 )}
@@ -897,15 +954,19 @@ const AssignmentSubmissionsPage = () => {
                   )}
                 </div>
                 <h3 className="text-base font-bold mb-1">
-                  {inspectingSub.originalFileName ||
-                    (normGithub
-                      ? 'GitHub Repository Submission'
-                      : activeGoogleDriveFolderUrl
-                      ? 'Shared Cloud Folder / External Resource'
-                      : 'File / Link Submission')}
+                  {extractingSource && isZipSubmission(inspectingSub)
+                    ? 'Extracting ZIP & Starting Live Preview...'
+                    : inspectingSub.originalFileName ||
+                      (normGithub
+                        ? 'GitHub Repository Submission'
+                        : activeGoogleDriveFolderUrl
+                        ? 'Shared Cloud Folder / External Resource'
+                        : 'File / Link Submission')}
                 </h3>
                 <p className="text-xs text-[var(--text-secondary)] max-w-md mb-5 leading-relaxed">
-                  {inspectingSub.fileSizeBytes
+                  {extractingSource && isZipSubmission(inspectingSub)
+                    ? 'Unpacking source folders (src/, public/, package.json) into the built-in Web IDE...'
+                    : inspectingSub.fileSizeBytes
                     ? `File Size: ${formatBytes(inspectingSub.fileSizeBytes)}`
                     : normGithub
                     ? 'Inspect repository source files directly inside the built-in Web IDE or open the repository on GitHub.'

@@ -25,6 +25,7 @@ import StudentNavbar from '../components/StudentNavbar';
 import WebIDE from '../components/WebIDE/WebIDE';
 import { broadcastLiveUpdate, useLiveRefresh } from '../utils/liveSync';
 import { clientCache } from '../utils/clientCache';
+import { sanitizeProjectZipForUpload } from '../utils/zipAndRepoExtractor';
 
 function ensureHttpsUrl(raw = '') {
   if (!raw || typeof raw !== 'string') return '';
@@ -78,6 +79,8 @@ const AssignmentCard = ({ assignment, student, setIdeAssignment, onSubmitted }) 
   const [assignmentTitle, setAssignmentTitle] = useState('');
   const [showEditForm, setShowEditForm] = useState(false);
   const [expandedDesc, setExpandedDesc] = useState(false);
+  const [zipInfoNote, setZipInfoNote] = useState('');
+  const [optimizingZip, setOptimizingZip] = useState(false);
 
   const categoryKey =
     assignment.category || (assignment.projectType === 'document' ? 'research' : 'coding');
@@ -146,6 +149,7 @@ const AssignmentCard = ({ assignment, student, setIdeAssignment, onSubmitted }) 
 
       setStatus(data);
       setFile(null);
+      setZipInfoNote('');
       setImagePreview(null);
       setShowEditForm(false);
       if (onSubmitted) onSubmitted(assignment._id, data);
@@ -201,9 +205,49 @@ const AssignmentCard = ({ assignment, student, setIdeAssignment, onSubmitted }) 
     return <span className="academic-badge">Pending</span>;
   };
 
-  const handleFileSelect = (e) => {
+  const handleFileSelect = async (e) => {
     const selected = e.target.files?.[0];
     if (!selected) return;
+
+    if (selected.name.toLowerCase().endsWith('.zip')) {
+      setOptimizingZip(true);
+      setZipInfoNote('');
+      try {
+        const result = await sanitizeProjectZipForUpload(selected);
+        if (result.file.size > MAX_DIRECT_FILE_BYTES) {
+          toast.error(
+            'Even without node_modules, this ZIP exceeds 4MB. Remove large media files or share a GitHub / Google Drive link.'
+          );
+          e.target.value = '';
+          setFile(null);
+          return;
+        }
+        setFile(result.file);
+        setImagePreview(null);
+        const cleanKb = Math.max(1, Math.round(result.cleanedBytes / 1024));
+        if (result.wasCleaned) {
+          const origMb = (result.originalBytes / (1024 * 1024)).toFixed(1);
+          setZipInfoNote(
+            `Auto-removed node_modules/build folders (${origMb} MB → ${cleanKb} KB · ${result.keptFileCount} source files ready)`
+          );
+          toast.success('Removed node_modules automatically — ZIP is ready to upload');
+        } else {
+          setZipInfoNote(
+            `${result.keptFileCount} source files verified (${cleanKb} KB · node_modules excluded)`
+          );
+        }
+      } catch (err) {
+        toast.error(
+          err.message || 'Could not read ZIP file. Please zip your project folder without node_modules.'
+        );
+        e.target.value = '';
+        setFile(null);
+      } finally {
+        setOptimizingZip(false);
+      }
+      return;
+    }
+
     if (selected.size > MAX_DIRECT_FILE_BYTES) {
       toast.error(
         'Direct file upload limit is 4MB. For larger files, upload to Google Drive or deploy on Vercel/GitHub and share the link.'
@@ -211,6 +255,7 @@ const AssignmentCard = ({ assignment, student, setIdeAssignment, onSubmitted }) 
       e.target.value = '';
       return;
     }
+    setZipInfoNote('');
     setFile(selected);
     if (selected.type.startsWith('image/')) {
       const reader = new FileReader();
@@ -413,7 +458,9 @@ const AssignmentCard = ({ assignment, student, setIdeAssignment, onSubmitted }) 
         <div className="flex items-center gap-2 text-[var(--text-secondary)] font-medium">
           <UploadCloud className="w-4 h-4 shrink-0" />
           <span className="truncate">
-            {file
+            {optimizingZip
+              ? 'Preparing ZIP (removing node_modules)...'
+              : file
               ? file.name
               : categoryKey === 'graphic'
               ? 'Attach Design Image (PNG, JPG, SVG, WebP — max 4MB)'
@@ -425,7 +472,7 @@ const AssignmentCard = ({ assignment, student, setIdeAssignment, onSubmitted }) 
               ? 'Attach Slide Deck (.pptx, .pdf — max 4MB)'
               : categoryKey === 'video'
               ? 'Attach Short Video Clip (max 4MB) or use Link above'
-              : 'Upload Project ZIP Archive (Optional — max 4MB)'}
+              : 'Upload Project .ZIP (without node_modules — max 4MB)'}
           </span>
         </div>
         <input
@@ -445,9 +492,26 @@ const AssignmentCard = ({ assignment, student, setIdeAssignment, onSubmitted }) 
               : '.zip,.pdf,.doc,.docx,.ppt,.pptx'
           }
           onChange={handleFileSelect}
-          disabled={uploading}
+          disabled={uploading || optimizingZip}
         />
       </label>
+
+      {(categoryKey === 'coding' || categoryKey === 'general') && !zipInfoNote && (
+        <p className="text-[11px] text-[var(--text-secondary)] leading-snug">
+          Zip your project folder (<code className="font-mono">src/</code>,{' '}
+          <code className="font-mono">public/</code>,{' '}
+          <code className="font-mono">package.json</code>,{' '}
+          <code className="font-mono">index.html</code>) <strong>without node_modules</strong>. If{' '}
+          <code className="font-mono">node_modules</code> is inside, it will be stripped automatically.
+        </p>
+      )}
+
+      {zipInfoNote && (
+        <div className="px-2.5 py-1.5 rounded-md academic-badge-success border text-[11px] font-medium flex items-center gap-1.5">
+          <CheckCircle size={13} className="shrink-0" />
+          <span>{zipInfoNote}</span>
+        </div>
+      )}
 
       {imagePreview && (
         <div className="relative rounded-md overflow-hidden border border-[var(--border)] max-h-36 flex items-center justify-center bg-[var(--bg-muted)]">
@@ -627,6 +691,7 @@ const AssignmentCard = ({ assignment, student, setIdeAssignment, onSubmitted }) 
                   onClick={handleUpload}
                   disabled={
                     uploading ||
+                    optimizingZip ||
                     (!file && !liveUrl.trim() && !githubUrl.trim() && !driveLink.trim())
                   }
                   className="btn-primary w-full py-2 text-xs disabled:opacity-40"
@@ -652,6 +717,7 @@ const AssignmentCard = ({ assignment, student, setIdeAssignment, onSubmitted }) 
               onClick={handleUpload}
               disabled={
                 uploading ||
+                optimizingZip ||
                 (!file && !liveUrl.trim() && !githubUrl.trim() && !driveLink.trim())
               }
               className="btn-primary w-full py-2 text-xs disabled:opacity-40"

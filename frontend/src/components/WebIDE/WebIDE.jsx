@@ -97,20 +97,56 @@ function hydrateProjectWithScaffold(parsedFiles, projectType) {
   return parsedFiles;
 }
 
+function isReactWorkspaceMap(filesObj = {}, projectType = '') {
+  if (projectType === 'node') return false;
+  if (projectType === 'react') return true;
+  const keys = Object.keys(filesObj || {});
+  if (keys.some((k) => k.endsWith('.jsx') || k.endsWith('.tsx'))) return true;
+  if (filesObj?.['src/App.js'] || filesObj?.['src/index.js']) return true;
+  if (filesObj?.['package.json']?.content && /"react"\s*:/.test(filesObj['package.json'].content)) {
+    return true;
+  }
+  return false;
+}
+
 function getDefaultActiveFile(filesObj, projectType) {
   if (!filesObj) return 'index.html';
   const keys = Object.keys(filesObj).filter((k) => !filesObj[k]?.isFolderKeep);
-  if (filesObj['src/App.jsx']) return 'src/App.jsx';
+  const reactEntryPriority = [
+    'src/App.jsx',
+    'src/App.tsx',
+    'src/App.js',
+    'src/main.jsx',
+    'src/main.tsx',
+    'src/index.js',
+    'App.jsx',
+    'App.tsx',
+  ];
+  for (const candidate of reactEntryPriority) {
+    if (filesObj[candidate]) return candidate;
+  }
   if ((projectType === 'node' || filesObj['server.js']) && filesObj['server.js']) return 'server.js';
-  if (projectType === 'react' && filesObj['App.jsx']) return 'App.jsx';
   if (filesObj['index.html'] && !filesObj['index.html'].isEducational) return 'index.html';
   return keys.find((k) => !filesObj[k]?.isEducational) || keys[0] || 'index.html';
 }
 
 function getDefaultOpenTabs(filesObj, projectType) {
   if (!filesObj) return [];
-  if (filesObj['src/App.jsx']) {
-    return ['src/App.jsx', 'src/main.jsx', 'src/index.css'].filter((k) => Boolean(filesObj[k]));
+  const srcCandidates = [
+    'src/App.jsx',
+    'src/App.tsx',
+    'src/App.js',
+    'src/main.jsx',
+    'src/main.tsx',
+    'src/index.js',
+    'src/index.css',
+    'src/App.css',
+  ].filter((k) => Boolean(filesObj[k]));
+  if (srcCandidates.length > 0) {
+    if (filesObj['package.json'] && !filesObj['package.json'].isEducational) {
+      srcCandidates.push('package.json');
+    }
+    return srcCandidates.slice(0, 4);
   }
   if (projectType === 'node' || filesObj['server.js']) {
     return ['server.js', 'routes/studentRoutes.js', 'controllers/studentController.js'].filter(
@@ -251,13 +287,12 @@ export default function WebIDE({
     return starterTemplate;
   }, [initialProjectData, readOnly, studentId, assignmentId, draftKey, projectType, starterTemplate]);
 
-  const isNodeProject = projectType === 'node';
-  const isReactProject =
-    !isNodeProject &&
-    (projectType === 'react' ||
-      Object.keys(computedInitialFiles).some((k) => k.endsWith('.jsx') || k.endsWith('.tsx')));
-
   const [files, setFiles] = useState(computedInitialFiles);
+  const isNodeProject = projectType === 'node';
+  const isReactProject = useMemo(
+    () => !isNodeProject && isReactWorkspaceMap(files, projectType),
+    [isNodeProject, files, projectType]
+  );
   const [activeFile, setActiveFile] = useState(() =>
     getDefaultActiveFile(computedInitialFiles, projectType)
   );
@@ -337,6 +372,17 @@ export default function WebIDE({
         setActiveFile(defFile);
         setOpenTabs(getDefaultOpenTabs(hydrated, projectType));
         setPreviewFile('index.html');
+        // Auto-expand src/ and immediate subfolders so teachers see extracted structure clearly
+        const autoExpand = new Set(['src', 'routes', 'controllers', 'middleware']);
+        Object.keys(hydrated).forEach((k) => {
+          if (k.startsWith('src/')) {
+            const parts = k.split('/');
+            if (parts.length >= 3) {
+              autoExpand.add(`src/${parts[1]}`);
+            }
+          }
+        });
+        setExpandedFolders(autoExpand);
       }
     }
   }, [initialProjectData, projectType]);

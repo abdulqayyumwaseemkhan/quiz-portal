@@ -5,15 +5,64 @@ const TEXT_EXTENSIONS = {
   html: 'html',
   htm: 'html',
   css: 'css',
+  scss: 'css',
   js: 'javascript',
-  jsx: 'javascriptreact',
+  mjs: 'javascript',
+  cjs: 'javascript',
+  jsx: 'javascript',
+  ts: 'javascript',
+  tsx: 'javascript',
   json: 'json',
   txt: 'plaintext',
   md: 'markdown',
   svg: 'html',
+  env: 'ini',
 };
 
+const SPECIAL_TEXT_FILENAMES = new Set([
+  '.gitignore',
+  '.env',
+  '.env.example',
+  '.prettierrc',
+  '.eslintrc',
+]);
+
 const IMAGE_EXTENSIONS = new Set(['png', 'jpg', 'jpeg', 'webp', 'gif', 'ico']);
+
+// Heavy/generated directories & lockfiles that should NEVER be uploaded or extracted
+const IGNORED_PATH_SEGMENTS = [
+  '__MACOSX/',
+  '.DS_Store',
+  'node_modules/',
+  '.git/',
+  '.next/',
+  '.vite/',
+  'dist/',
+  'build/',
+  'coverage/',
+];
+
+const IGNORED_LOCKFILES = new Set([
+  'package-lock.json',
+  'yarn.lock',
+  'pnpm-lock.yaml',
+  'bun.lockb',
+]);
+
+function shouldIgnoreZipEntry(entryPath = '') {
+  const normalized = entryPath.replace(/\\/g, '/');
+  const padded = '/' + normalized;
+  if (
+    IGNORED_PATH_SEGMENTS.some(
+      (seg) => normalized.startsWith(seg) || padded.includes('/' + seg)
+    )
+  ) {
+    return true;
+  }
+  const baseName = normalized.split('/').pop() || '';
+  if (baseName === '.DS_Store' || baseName === 'Thumbs.db') return true;
+  return false;
+}
 
 // In-memory cache to prevent re-fetching and extracting files repeatedly
 // Zero hits to Cloudinary / DB when navigating between students
@@ -40,72 +89,180 @@ export function clearExtractionCache() {
 }
 
 /**
+ * Inspects a student-selected .zip file locally in the browser BEFORE uploading.
+ * If the student accidentally included `node_modules/`, `.git/`, `dist/`, `build/`, or huge lockfiles,
+ * automatically strips them out and returns a lightweight clean File ready for fast upload!
+ */
+export async function sanitizeProjectZipForUpload(file) {
+  const originalBytes = file.size;
+  const zip = await JSZip.loadAsync(file);
+  const allPaths = Object.keys(zip.files);
+
+  let strippedHeavyItems = false;
+  const cleanZip = new JSZip();
+  let keptFileCount = 0;
+
+  for (const rawPath of allPaths) {
+    const entry = zip.files[rawPath];
+    if (entry.dir) continue;
+
+    const norm = rawPath.replace(/\\/g, '/');
+    const baseName = norm.split('/').pop() || '';
+
+    if (shouldIgnoreZipEntry(norm) || IGNORED_LOCKFILES.has(baseName)) {
+      strippedHeavyItems = true;
+      continue;
+    }
+
+    const contentUint8 = await entry.async('uint8array');
+    cleanZip.file(norm, contentUint8);
+    keptFileCount++;
+  }
+
+  if (keptFileCount === 0) {
+    throw new Error(
+      'This ZIP archive only contained ignored folders (like node_modules) and no source files (src/, index.html, package.json).'
+    );
+  }
+
+  // If nothing heavy was stripped and file is already comfortably under 3.8MB, return original untouched
+  if (!strippedHeavyItems && originalBytes <= 3.8 * 1024 * 1024) {
+    return {
+      file,
+      wasCleaned: false,
+      originalBytes,
+      cleanedBytes: originalBytes,
+      keptFileCount,
+    };
+  }
+
+  const cleanBlob = await cleanZip.generateAsync({
+    type: 'blob',
+    compression: 'DEFLATE',
+    compressionOptions: { level: 6 },
+  });
+
+  const cleanFile = new File([cleanBlob], file.name, {
+    type: 'application/zip',
+    lastModified: Date.now(),
+  });
+
+  return {
+    file: cleanFile,
+    wasCleaned: strippedHeavyItems,
+    originalBytes,
+    cleanedBytes: cleanFile.size,
+    keptFileCount,
+  };
+}
+
+/**
+ * Unwraps nested wrapper folders (e.g. "Assignment-2/my-react-app/src/App.jsx" -> "src/App.jsx")
+ * while never unwrapping core project directories like `src/` or `public/`.
+ */
+function stripCommonWrapperFolders(paths = []) {
+  if (paths.length === 0) return '';
+  const PROTECTED_ROOT_DIRS = new Set([
+    'src',
+    'public',
+    'components',
+    'pages',
+    'assets',
+    'styles',
+    'routes',
+    'controllers',
+    'middleware',
+  ]);
+
+  let currentPrefix = '';
+  while (true) {
+    const first = paths[0].slice(currentPrefix.length);
+    const slashIdx = first.indexOf('/');
+    if (slashIdx === -1) break;
+
+    const folderName = first.slice(0, slashIdx);
+    if (!folderName || PROTECTED_ROOT_DIRS.has(folderName.toLowerCase())) {
+      break;
+    }
+
+    const candidatePrefix = `${currentPrefix}${folderName}/`;
+    const allMatch = paths.every((p) => p.startsWith(candidatePrefix));
+    if (!allMatch) break;
+
+    currentPrefix = candidatePrefix;
+  }
+
+  return currentPrefix;
+}
+
+/**
  * Parses a ZIP file (Blob, File, or ArrayBuffer) and converts it to WebIDE files object
  */
 export async function extractZipToProjectFiles(zipData) {
   const zip = await JSZip.loadAsync(zipData);
   const filesObj = {};
 
-  const entries = Object.keys(zip.files).filter((path) => {
-    // Ignore directories and macOS/OS metadata junk
-    return (
-      !zip.files[path].dir &&
-      !path.includes('__MACOSX') &&
-      !path.includes('.DS_Store') &&
-      !path.includes('node_modules/') &&
-      !path.includes('.git/')
-    );
-  });
+  const entries = Object.keys(zip.files)
+    .map((p) => ({ raw: p, norm: p.replace(/\\/g, '/') }))
+    .filter(({ raw, norm }) => {
+      if (zip.files[raw].dir) return false;
+      if (shouldIgnoreZipEntry(norm)) return false;
+      const base = norm.split('/').pop() || '';
+      if (IGNORED_LOCKFILES.has(base)) return false;
+      return true;
+    });
 
-  // Detect common root prefix (e.g. if zip has a folder "my-app/index.html")
-  let prefix = '';
-  if (entries.length > 0) {
-    const firstSlash = entries[0].indexOf('/');
-    if (firstSlash !== -1) {
-      const candidate = entries[0].substring(0, firstSlash + 1);
-      const allShare = entries.every((e) => e.startsWith(candidate));
-      if (allShare) {
-        prefix = candidate;
-      }
-    }
-  }
+  const prefix = stripCommonWrapperFolders(entries.map((e) => e.norm));
 
-  for (const path of entries) {
-    const relPath = (prefix ? path.replace(prefix, '') : path).replace(/^\/+/, '');
+  for (const { raw, norm } of entries) {
+    const relPath = (prefix ? norm.slice(prefix.length) : norm).replace(/^\/+/, '');
     const fileName = relPath.split('/').pop();
     if (!fileName) continue;
 
-    const ext = fileName.split('.').pop()?.toLowerCase() || '';
+    const lowerFile = fileName.toLowerCase();
+    const ext = lowerFile.includes('.') ? lowerFile.split('.').pop() : '';
     const storeKey = relPath || fileName;
 
     if (IMAGE_EXTENSIONS.has(ext)) {
-      const base64 = await zip.files[path].async('base64');
-      const mime = ext === 'jpg' ? 'jpeg' : ext;
+      const base64 = await zip.files[raw].async('base64');
+      const mime = ext === 'jpg' ? 'jpeg' : ext === 'ico' ? 'x-icon' : ext;
       const dataUrl = `data:image/${mime};base64,${base64}`;
       filesObj[storeKey] = {
         name: storeKey,
         isImage: true,
         url: dataUrl,
       };
-    } else if (TEXT_EXTENSIONS[ext] || ext === '') {
-      const content = await zip.files[path].async('string');
+    } else if (TEXT_EXTENSIONS[ext] || SPECIAL_TEXT_FILENAMES.has(lowerFile)) {
+      const content = await zip.files[raw].async('string');
       filesObj[storeKey] = {
         name: storeKey,
-        language: TEXT_EXTENSIONS[ext] || 'javascript',
+        language: TEXT_EXTENSIONS[ext] || 'plaintext',
         content,
       };
     }
   }
 
-  // Ensure an index.html exists for rendering
+  // Ensure a root index.html exists for rendering (supports Create React App `public/index.html` too!)
   if (!filesObj['index.html']) {
-    const htmlKey = Object.keys(filesObj).find((k) => k.endsWith('.html'));
-    if (htmlKey) {
+    const craHtmlKey =
+      filesObj['public/index.html']
+        ? 'public/index.html'
+        : Object.keys(filesObj).find((k) => k.toLowerCase().endsWith('index.html')) ||
+          Object.keys(filesObj).find((k) => k.toLowerCase().endsWith('.html'));
+
+    if (craHtmlKey) {
+      const cleanHtml = String(filesObj[craHtmlKey].content || '').replace(/%PUBLIC_URL%/g, '');
       filesObj['index.html'] = {
-        ...filesObj[htmlKey],
+        ...filesObj[craHtmlKey],
         name: 'index.html',
+        content: cleanHtml,
       };
     }
+  } else if (filesObj['index.html']?.content?.includes('%PUBLIC_URL%')) {
+    filesObj['index.html'] = {
+      ...filesObj['index.html'],
+      content: filesObj['index.html'].content.replace(/%PUBLIC_URL%/g, ''),
+    };
   }
 
   return filesObj;
@@ -153,12 +310,10 @@ export async function extractGitHubRepoToProjectFiles(githubUrl, forceRefresh = 
   if (repo.endsWith('.git')) repo = repo.slice(0, -4);
   const explicitBranch = match[3] || '';
 
-  // Strategy 1: CORS-friendly GitHub Git Trees API + raw.githubusercontent.com
   const candidateBranches = explicitBranch
     ? [explicitBranch, 'main', 'master']
     : ['main', 'master'];
 
-  // Try resolving exact default_branch from repo metadata first
   if (!explicitBranch) {
     try {
       const metaRes = await axios.get(`https://api.github.com/repos/${owner}/${repo}`, {
@@ -183,32 +338,34 @@ export async function extractGitHubRepoToProjectFiles(githubUrl, forceRefresh = 
       );
       const treeEntries = (treeRes.data?.tree || []).filter((item) => {
         if (item.type !== 'blob' || !item.path) return false;
-        if (
-          item.path.includes('node_modules/') ||
-          item.path.includes('dist/') ||
-          item.path.includes('.git/') ||
-          item.path.endsWith('package-lock.json') ||
-          item.path.endsWith('yarn.lock')
-        ) {
-          return false;
-        }
-        const ext = item.path.split('.').pop()?.toLowerCase() || '';
-        return Boolean(TEXT_EXTENSIONS[ext]);
+        if (shouldIgnoreZipEntry(item.path)) return false;
+        const base = item.path.split('/').pop() || '';
+        if (IGNORED_LOCKFILES.has(base)) return false;
+        const ext = base.includes('.') ? base.split('.').pop()?.toLowerCase() : '';
+        return Boolean(TEXT_EXTENSIONS[ext] || IMAGE_EXTENSIONS.has(ext));
       });
 
       if (treeEntries.length > 0) {
         const filesObj = {};
-        const limitedEntries = treeEntries.slice(0, 45);
+        const limitedEntries = treeEntries.slice(0, 60);
         await Promise.all(
           limitedEntries.map(async (entry) => {
             try {
               const rawUrl = `https://raw.githubusercontent.com/${owner}/${repo}/${b}/${entry.path}`;
+              const ext = entry.path.split('.').pop()?.toLowerCase() || '';
+              if (IMAGE_EXTENSIONS.has(ext)) {
+                filesObj[entry.path] = {
+                  name: entry.path,
+                  isImage: true,
+                  url: rawUrl,
+                };
+                return;
+              }
               const res = await axios.get(rawUrl, {
                 responseType: 'text',
                 transformResponse: [(d) => d],
                 timeout: 6000,
               });
-              const ext = entry.path.split('.').pop()?.toLowerCase() || '';
               filesObj[entry.path] = {
                 name: entry.path,
                 language: TEXT_EXTENSIONS[ext] || 'javascript',
@@ -221,6 +378,13 @@ export async function extractGitHubRepoToProjectFiles(githubUrl, forceRefresh = 
         );
 
         if (Object.keys(filesObj).length > 0) {
+          if (!filesObj['index.html'] && filesObj['public/index.html']) {
+            filesObj['index.html'] = {
+              ...filesObj['public/index.html'],
+              name: 'index.html',
+              content: String(filesObj['public/index.html'].content || '').replace(/%PUBLIC_URL%/g, ''),
+            };
+          }
           extractionCache.set(cleanUrl, filesObj);
           return filesObj;
         }
@@ -230,15 +394,20 @@ export async function extractGitHubRepoToProjectFiles(githubUrl, forceRefresh = 
     }
   }
 
-  // Strategy 2: Direct raw file probes (works even when GitHub API rate-limit is reached)
   const commonFiles = [
     'index.html',
+    'public/index.html',
     'style.css',
     'styles.css',
     'script.js',
     'src/main.jsx',
+    'src/main.tsx',
+    'src/index.js',
     'src/App.jsx',
+    'src/App.tsx',
+    'src/App.js',
     'src/index.css',
+    'src/App.css',
     'App.jsx',
     'index.jsx',
     'package.json',
@@ -275,6 +444,14 @@ export async function extractGitHubRepoToProjectFiles(githubUrl, forceRefresh = 
     throw new Error(
       'Could not fetch repository source files. Please verify that the GitHub repository is Public.'
     );
+  }
+
+  if (!filesObj['index.html'] && filesObj['public/index.html']) {
+    filesObj['index.html'] = {
+      ...filesObj['public/index.html'],
+      name: 'index.html',
+      content: String(filesObj['public/index.html'].content || '').replace(/%PUBLIC_URL%/g, ''),
+    };
   }
 
   extractionCache.set(cleanUrl, filesObj);
