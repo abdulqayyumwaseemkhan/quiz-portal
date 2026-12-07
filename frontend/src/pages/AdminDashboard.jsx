@@ -329,11 +329,8 @@ const AdminDashboard = () => {
             <div>
               <h2 className="text-sm sm:text-base font-bold text-[var(--text-primary)] flex items-center gap-2">
                 <Code2 size={18} className="text-[var(--accent)]" />
-                <span>Practice Web IDE — Student Preparation Environments</span>
+                <span>Student Practice Environments</span>
               </h2>
-              <p className="text-xs text-[var(--text-secondary)] mt-0.5">
-                Allow or restrict HTML/CSS, React (Vite), Node.js + Express, Python 3, and Full MERN Stack practice labs for students.
-              </p>
             </div>
 
             <div className="flex items-center gap-2 shrink-0">

@@ -204,11 +204,7 @@ const AssignmentCard = ({ assignment, student, setIdeAssignment, onSubmitted, no
       );
     }
 
-    return (
-      <span className="academic-badge">
-        {dueCountdown ? `Pending · ${dueCountdown}` : 'Pending'}
-      </span>
-    );
+    return <span className="academic-badge">Pending</span>;
   };
 
   const handleFileSelect = async (e) => {
@@ -233,14 +229,10 @@ const AssignmentCard = ({ assignment, student, setIdeAssignment, onSubmitted, no
         const cleanKb = Math.max(1, Math.round(result.cleanedBytes / 1024));
         if (result.wasCleaned) {
           const origMb = (result.originalBytes / (1024 * 1024)).toFixed(1);
-          setZipInfoNote(
-            `Auto-removed node_modules/build folders (${origMb} MB → ${cleanKb} KB · ${result.keptFileCount} source files ready)`
-          );
-          toast.success('Removed node_modules automatically — ZIP is ready to upload');
+          setZipInfoNote(`Ready · ${origMb} MB → ${cleanKb} KB`);
+          toast.success('node_modules removed');
         } else {
-          setZipInfoNote(
-            `${result.keptFileCount} source files verified (${cleanKb} KB · node_modules excluded)`
-          );
+          setZipInfoNote(`Ready · ${result.keptFileCount} files · ${cleanKb} KB`);
         }
       } catch (err) {
         toast.error(
@@ -437,7 +429,7 @@ const AssignmentCard = ({ assignment, student, setIdeAssignment, onSubmitted, no
             />
             <input
               type="text"
-              placeholder="Live Deployed URL (e.g. https://my-app.vercel.app)"
+              placeholder="Live URL"
               className="input-field pl-8 py-2 text-xs"
               value={liveUrl}
               onChange={(e) => setLiveUrl(e.target.value)}
@@ -451,7 +443,7 @@ const AssignmentCard = ({ assignment, student, setIdeAssignment, onSubmitted, no
             />
             <input
               type="text"
-              placeholder="GitHub Repository URL (e.g. https://github.com/user/repo)"
+              placeholder="GitHub repo URL"
               className="input-field pl-8 py-2 text-xs"
               value={githubUrl}
               onChange={(e) => setGithubUrl(e.target.value)}
@@ -465,20 +457,23 @@ const AssignmentCard = ({ assignment, student, setIdeAssignment, onSubmitted, no
           <UploadCloud className="w-4 h-4 shrink-0" />
           <span className="truncate">
             {optimizingZip
-              ? 'Preparing ZIP (removing node_modules)...'
+              ? 'Preparing ZIP...'
               : file
               ? file.name
               : categoryKey === 'graphic'
-              ? 'Attach Design Image (PNG, JPG, SVG, WebP — max 4MB)'
+              ? 'Upload image'
               : categoryKey === 'spreadsheet'
-              ? 'Attach Excel / CSV File (.xlsx, .csv — max 4MB)'
+              ? 'Upload .xlsx / .csv'
               : categoryKey === 'research'
-              ? 'Attach Document (.pdf, .docx — max 4MB)'
+              ? 'Upload .pdf / .docx'
               : categoryKey === 'presentation'
-              ? 'Attach Slide Deck (.pptx, .pdf — max 4MB)'
+              ? 'Upload .pptx / .pdf'
               : categoryKey === 'video'
-              ? 'Attach Short Video Clip (max 4MB) or use Link above'
-              : 'Upload Project .ZIP (without node_modules — max 4MB)'}
+              ? 'Upload video'
+              : 'Upload .zip'}
+            {!file && !optimizingZip && (
+              <span className="text-[var(--text-muted)] font-normal"> · max 4MB</span>
+            )}
           </span>
         </div>
         <input
@@ -502,21 +497,11 @@ const AssignmentCard = ({ assignment, student, setIdeAssignment, onSubmitted, no
         />
       </label>
 
-      {(categoryKey === 'coding' || categoryKey === 'general') && !zipInfoNote && (
-        <p className="text-[11px] text-[var(--text-secondary)] leading-snug">
-          Zip your project folder (<code className="font-mono">src/</code>,{' '}
-          <code className="font-mono">public/</code>,{' '}
-          <code className="font-mono">package.json</code>,{' '}
-          <code className="font-mono">index.html</code>) <strong>without node_modules</strong>. If{' '}
-          <code className="font-mono">node_modules</code> is inside, it will be stripped automatically.
-        </p>
-      )}
-
       {zipInfoNote && (
-        <div className="px-2.5 py-1.5 rounded-md academic-badge-success border text-[11px] font-medium flex items-center gap-1.5">
-          <CheckCircle size={13} className="shrink-0" />
+        <p className="text-[11px] font-medium text-[var(--status-success)] flex items-center gap-1.5">
+          <CheckCircle size={12} className="shrink-0" />
           <span>{zipInfoNote}</span>
-        </div>
+        </p>
       )}
 
       {imagePreview && (
@@ -541,52 +526,55 @@ const AssignmentCard = ({ assignment, student, setIdeAssignment, onSubmitted, no
   const safeStatusDriveLink = ensureHttpsUrl(status?.driveLink);
 
   return (
-    <div className="card flex flex-col justify-between p-5">
-      <div>
-        <div className="flex items-start justify-between gap-2 mb-3.5">
-          <div className="flex items-center gap-2">
-            <div className="p-2 rounded bg-[var(--accent-subtle)] text-[var(--accent)]">
-              <CategoryIcon size={17} />
-            </div>
-            <span className="academic-badge">{catInfo.label}</span>
-          </div>
-          <div className="flex flex-col items-end gap-1">
-            {renderStatusBadge()}
-            <div className="flex flex-wrap items-center justify-end gap-1.5 text-[11px] text-[var(--text-secondary)]">
-              <span className="font-semibold text-[var(--text-primary)]">{maxScore} Marks</span>
-              <span>·</span>
-              <span>Due: {formatDateTimeDisplay(assignment.dueDate)}</span>
-            </div>
-          </div>
+    <div className="card flex flex-col p-5">
+      <div className="mb-4">
+        <div className="flex items-center justify-between gap-2 mb-3">
+          <span className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-[var(--text-secondary)]">
+            <CategoryIcon size={13} className="text-[var(--accent)]" />
+            {catInfo.label}
+          </span>
+          {renderStatusBadge()}
         </div>
 
-        <h3 className="text-base font-bold mb-1.5 text-[var(--text-primary)]">
+        <h3 className="text-[15px] font-bold leading-snug text-[var(--text-primary)]">
           {assignment.title}
         </h3>
-        {(() => {
-          const fullDesc = assignment.description || 'No additional instructions.';
-          const isLongDesc = fullDesc.length > 130;
-          return (
-            <div>
-              <p className="text-xs text-[var(--text-secondary)] leading-relaxed whitespace-pre-line">
-                {expandedDesc || !isLongDesc ? fullDesc : `${fullDesc.slice(0, 130)}...`}
-              </p>
-              {isLongDesc && (
-                <button
-                  type="button"
-                  onClick={() => setExpandedDesc(!expandedDesc)}
-                  className="text-[11px] font-semibold text-[var(--accent)] hover:underline mt-1 mb-3 inline-block cursor-pointer"
-                >
-                  {expandedDesc ? 'Show Less' : 'Read More'}
-                </button>
-              )}
-              {!isLongDesc && <div className="mb-4" />}
-            </div>
-          );
-        })()}
+
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 mt-1.5 text-xs text-[var(--text-secondary)]">
+          <span className="font-semibold text-[var(--text-primary)]">{maxScore} marks</span>
+          <span className="text-[var(--border)]">|</span>
+          <span className="flex items-center gap-1">
+            <Clock size={12} />
+            {formatDateTimeDisplay(assignment.dueDate)}
+          </span>
+          {!status && !isPastDue && dueCountdown && (
+            <span className="text-[var(--accent)] font-medium">· {dueCountdown}</span>
+          )}
+        </div>
+
+        {assignment.description && (
+          <div className="mt-2.5">
+            <p
+              className={`text-xs text-[var(--text-secondary)] leading-relaxed whitespace-pre-line ${
+                expandedDesc ? '' : 'line-clamp-2'
+              }`}
+            >
+              {assignment.description}
+            </p>
+            {assignment.description.length > 110 && (
+              <button
+                type="button"
+                onClick={() => setExpandedDesc(!expandedDesc)}
+                className="text-[11px] font-semibold text-[var(--accent)] hover:underline mt-0.5 cursor-pointer"
+              >
+                {expandedDesc ? 'Less' : 'More'}
+              </button>
+            )}
+          </div>
+        )}
       </div>
 
-      <div className="pt-3.5 border-t border-[var(--border)] space-y-3">
+      <div className="mt-auto pt-3.5 border-t border-[var(--border)] space-y-2.5">
         {status ? (
           <div className="space-y-3">
             {status.marksObtained !== null && status.marksObtained !== undefined && (
@@ -615,7 +603,7 @@ const AssignmentCard = ({ assignment, student, setIdeAssignment, onSubmitted, no
             {status.submittedAt && (
               <p className="text-[11px] text-[var(--text-secondary)] flex items-center gap-1.5">
                 <Clock size={12} />
-                <span>Submitted: {formatDateTimeDisplay(status.submittedAt)}</span>
+                <span>Submitted {formatDateTimeDisplay(status.submittedAt)}</span>
               </p>
             )}
 
@@ -695,9 +683,6 @@ const AssignmentCard = ({ assignment, student, setIdeAssignment, onSubmitted, no
 
             {showEditForm && (
               <div className="pt-3 border-t border-[var(--border)] space-y-2.5">
-                <p className="text-[11px] font-semibold text-[var(--text-secondary)]">
-                  Update your submission link or file below:
-                </p>
                 {renderCategoryInputs()}
                 <button
                   type="button"
@@ -750,7 +735,7 @@ const AssignmentCard = ({ assignment, student, setIdeAssignment, onSubmitted, no
                 onClick={() => setIdeAssignment({ assignment, status })}
                 className="btn-secondary w-full py-2 text-xs flex items-center justify-center gap-1.5"
               >
-                <Code2 size={14} /> Open Built-in Web IDE
+                <Code2 size={14} /> Open in Web IDE
               </button>
             )}
           </div>
@@ -906,9 +891,7 @@ const StudentAssignmentsPage = () => {
             <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-[var(--text-primary)]">
               Course Assignments
             </h1>
-            <p className="text-sm text-[var(--text-secondary)] mt-1">
-              Submit coursework via deployed URL, GitHub repository, cloud document link, or built-in Web IDE
-            </p>
+
           </header>
 
           <div className="flex flex-col sm:flex-row gap-3 mb-6">

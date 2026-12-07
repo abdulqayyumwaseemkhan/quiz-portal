@@ -109,11 +109,8 @@ const StudentNotesPage = () => {
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div>
               <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-[var(--text-primary)]">
-                Course Notes &amp; Reference Materials
+                Course Notes
               </h1>
-              <p className="text-sm text-[var(--text-secondary)] mt-1">
-                Download lecture handouts, slide decks, starter archives, and reading links
-              </p>
             </div>
             <div className="relative w-full sm:w-72">
               <Search
