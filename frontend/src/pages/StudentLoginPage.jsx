@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   IdCard,
@@ -12,6 +12,7 @@ import {
   Moon,
 } from 'lucide-react';
 import API from '../api';
+import { consumeAuthFlash } from '../utils/authSession';
 import { useTheme } from '../context/ThemeContext';
 import toast from 'react-hot-toast';
 
@@ -31,6 +32,11 @@ const StudentLoginPage = () => {
 
   const { theme, toggleTheme } = useTheme();
   const navigate = useNavigate();
+
+  useEffect(() => {
+    const flash = consumeAuthFlash('student');
+    if (flash) toast.error(flash);
+  }, []);
 
   const handleLogin = async (e) => {
     e.preventDefault();

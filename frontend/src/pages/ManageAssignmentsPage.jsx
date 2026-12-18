@@ -75,7 +75,7 @@ const ManageAssignmentsPage = () => {
   }, [fetchAssignments]);
 
   // Live silent background sync: re-syncs submission counts when students submit projects
-  useLiveRefresh(fetchAssignments, 10000, ['ASSIGNMENT_SUBMITTED']);
+  useLiveRefresh(fetchAssignments, 30000, ['ASSIGNMENT_SUBMITTED']);
 
   const fetchMeta = async () => {
     try {

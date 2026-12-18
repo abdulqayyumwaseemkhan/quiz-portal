@@ -173,7 +173,7 @@ const ManageStudentsPage = () => {
   }, [fetchStudents, fetchMeta]);
 
   // Live silent background sync: re-syncs directory when students change passwords, update profile, or register
-  useLiveRefresh(fetchStudents, 10000, [
+  useLiveRefresh(fetchStudents, 30000, [
     'STUDENT_PROFILE_UPDATED',
     'STUDENT_PASSWORD_CHANGED',
     'STUDENT_REGISTERED',

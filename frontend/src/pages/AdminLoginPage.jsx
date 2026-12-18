@@ -1,8 +1,9 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
 import API from '../api';
+import { consumeAuthFlash } from '../utils/authSession';
 import { Lock, Mail, ShieldCheck, Sun, Moon, KeyRound, Smartphone, Fingerprint } from 'lucide-react';
 import toast from 'react-hot-toast';
 
@@ -39,6 +40,11 @@ const AdminLoginPage = () => {
   const { login } = useAuth();
   const { theme, toggleTheme } = useTheme();
   const navigate = useNavigate();
+
+  useEffect(() => {
+    const flash = consumeAuthFlash('admin');
+    if (flash) toast.error(flash);
+  }, []);
 
   const handleSubmit = async (e) => {
     e.preventDefault();

@@ -80,7 +80,7 @@ const StudentNotesPage = () => {
     if (student) fetchNotes(cacheKey && clientCache.has(cacheKey) ? true : false);
   }, [student, fetchNotes, cacheKey]);
 
-  useLiveRefresh(() => fetchNotes(true), 12000, [
+  useLiveRefresh(() => fetchNotes(true), 30000, [
     'NOTE_CREATED',
     'NOTE_UPDATED',
     'NOTE_DELETED',

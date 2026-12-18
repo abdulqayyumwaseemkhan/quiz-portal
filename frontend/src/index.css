@@ -13,30 +13,44 @@
     --brand-slate: #0F172A;
 
     /* Light Theme Surfaces & Text */
-    --bg-primary: #F5F7FB;
+    --bg-primary: #F3F6FB;
     --bg-surface: #FFFFFF;
     --bg-sidebar: #FFFFFF;
-    --bg-header: #FFFFFF;
-    --bg-muted: #F1F5F9;
+    --bg-header: rgba(255, 255, 255, 0.94);
+    --bg-input: #F8FAFC;
+    --bg-muted: #EEF2F7;
     --bg-hover: #F1F5F9;
-    --text-primary: #172033;
-    --text-secondary: #64748B;
-    --text-muted: #94A3B8;
-    --border: #E8EDF5;
+    --text-primary: #0F172A;
+    --text-secondary: #475569;
+    --text-muted: #64748B;
+    --border: #E2E8F0;
 
     /* Light Theme Status Colors */
-    --status-success: #16A34A;
-    --status-warning: #D97706;
-    --status-danger: #DC2626;
-    --status-info: #0284C7;
+    --status-success: #15803D;
+    --status-success-bg: rgba(22, 163, 74, 0.10);
+    --status-success-border: rgba(22, 163, 74, 0.26);
+    --status-warning: #B45309;
+    --status-warning-bg: rgba(217, 119, 6, 0.12);
+    --status-warning-border: rgba(217, 119, 6, 0.28);
+    --status-danger: #B91C1C;
+    --status-danger-bg: rgba(220, 38, 38, 0.10);
+    --status-danger-border: rgba(220, 38, 38, 0.26);
+    --status-info: #0369A1;
+    --status-info-bg: rgba(2, 132, 199, 0.10);
+    --status-info-border: rgba(2, 132, 199, 0.26);
 
     /* Compatibility & Accent Tokens */
     --accent: #2563EB;
     --accent-hover: #1D4ED8;
     --accent-subtle: #EFF6FF;
     --accent-glow: rgba(37, 99, 235, 0.18);
-    --card-shadow: 0 1px 3px 0 rgba(15, 23, 42, 0.04), 0 1px 2px -1px rgba(15, 23, 42, 0.03);
-    --card-shadow-hover: 0 4px 12px -2px rgba(15, 23, 42, 0.06);
+    --card-shadow: 0 1px 2px rgba(15, 23, 42, 0.04), 0 1px 3px rgba(15, 23, 42, 0.04);
+    --card-shadow-hover: 0 6px 18px -6px rgba(15, 23, 42, 0.12), 0 2px 6px -2px rgba(15, 23, 42, 0.06);
+
+    --sidebar-text: #E6EBF1;
+    --sidebar-muted: #B6C4D4;
+    --sidebar-border: #34495E;
+    --sidebar-hover: rgba(160, 181, 200, 0.14);
 
     font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
     color-scheme: light;
@@ -45,38 +59,57 @@
   [data-theme="dark"] {
     /* Primary Brand Palette */
     --brand-blue: #2563EB;
-    --brand-hover: #1D4ED8;
+    --brand-hover: #3B82F6;
     --brand-light: #1E293B;
-    --brand-cyan: #0891B2;
+    --brand-cyan: #22D3EE;
     --brand-slate: #0F172A;
 
     /* Dark Theme Surfaces & Text */
-    --bg-primary: #0B1220;
-    --bg-surface: #111C2E;
-    --bg-sidebar: #0E192A;
-    --bg-header: #111C2E;
-    --bg-muted: #1A2940;
-    --bg-hover: #1A2940;
-    --text-primary: #F1F5F9;
-    --text-secondary: #94A3B8;
-    --text-muted: #64748B;
-    --border: #263449;
+    --bg-primary: #0A0F1A;
+    --bg-surface: #111827;
+    --bg-sidebar: #0D1424;
+    --bg-header: rgba(17, 24, 39, 0.94);
+    --bg-input: #0F172A;
+    --bg-muted: #1B2537;
+    --bg-hover: #1F2B3E;
+    --text-primary: #F8FAFC;
+    --text-secondary: #CBD5E1;
+    --text-muted: #94A3B8;
+    --border: #243247;
 
     /* Dark Theme Status Colors */
     --status-success: #4ADE80;
+    --status-success-bg: rgba(74, 222, 128, 0.12);
+    --status-success-border: rgba(74, 222, 128, 0.28);
     --status-warning: #FBBF24;
+    --status-warning-bg: rgba(251, 191, 36, 0.12);
+    --status-warning-border: rgba(251, 191, 36, 0.28);
     --status-danger: #F87171;
+    --status-danger-bg: rgba(248, 113, 113, 0.12);
+    --status-danger-border: rgba(248, 113, 113, 0.28);
     --status-info: #38BDF8;
+    --status-info-bg: rgba(56, 189, 248, 0.12);
+    --status-info-border: rgba(56, 189, 248, 0.28);
 
     /* Compatibility & Accent Tokens */
-    --accent: #2563EB;
-    --accent-hover: #3B82F6;
-    --accent-subtle: rgba(37, 99, 235, 0.16);
-    --accent-glow: rgba(37, 99, 235, 0.32);
-    --card-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.35);
-    --card-shadow-hover: 0 4px 16px -2px rgba(0, 0, 0, 0.55);
+    --accent: #60A5FA;
+    --accent-hover: #93C5FD;
+    --accent-subtle: rgba(96, 165, 250, 0.14);
+    --accent-glow: rgba(96, 165, 250, 0.30);
+    --card-shadow: 0 1px 2px rgba(0, 0, 0, 0.35), 0 1px 3px rgba(0, 0, 0, 0.25);
+    --card-shadow-hover: 0 8px 24px -8px rgba(0, 0, 0, 0.65), 0 2px 8px -2px rgba(0, 0, 0, 0.35);
+
+    --sidebar-text: #E6EBF1;
+    --sidebar-muted: #A4AFBC;
+    --sidebar-border: #273240;
+    --sidebar-hover: rgba(160, 181, 200, 0.10);
 
     color-scheme: dark;
+  }
+
+  html {
+    -webkit-text-size-adjust: 100%;
+    scroll-behavior: smooth;
   }
 
   body {
@@ -90,7 +123,7 @@
     letter-spacing: -0.011em;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
-    transition: background-color 0.15s ease, color 0.15s ease;
+    transition: background-color 0.18s ease, color 0.18s ease;
   }
 
   h1, h2, h3, h4, h5, h6 {
@@ -102,6 +135,18 @@
   code, pre, .font-mono {
     font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
   }
+
+  ::selection {
+    background-color: var(--accent);
+    color: #ffffff;
+  }
+
+  button:focus-visible,
+  a:focus-visible,
+  [role="button"]:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
 }
 
 @layer components {
@@ -112,31 +157,32 @@
     box-shadow: var(--card-shadow);
   }
 
-  /* Enterprise SaaS Cards (12px radius, subtle border, minimal shadow) */
+  /* Clean SaaS Cards */
   .card {
     background-color: var(--bg-surface);
     border: 1px solid var(--border);
-    border-radius: 0.75rem; /* 12px */
+    border-radius: 0.875rem;
     padding: 1.25rem;
     box-shadow: var(--card-shadow);
-    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    transition: border-color 0.18s ease, box-shadow 0.18s ease, background-color 0.18s ease;
   }
 
   .card:hover {
     box-shadow: var(--card-shadow-hover);
   }
 
-  /* Primary Button: Royal Blue */
+  /* Primary Button */
   .btn-primary {
     background-color: var(--brand-blue);
     color: #ffffff;
     font-weight: 600;
     font-size: 0.875rem;
     line-height: 1.25rem;
+    min-height: 2.5rem;
     padding: 0.55rem 1rem;
-    border-radius: 0.625rem; /* 10px */
+    border-radius: 0.625rem;
     border: 1px solid transparent;
-    transition: background-color 0.15s ease, border-color 0.15s ease, transform 0.1s ease;
+    transition: background-color 0.16s ease, border-color 0.16s ease, transform 0.1s ease, box-shadow 0.16s ease;
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -145,6 +191,7 @@
 
   .btn-primary:hover:not(:disabled) {
     background-color: var(--brand-hover);
+    box-shadow: 0 4px 12px -4px var(--accent-glow);
   }
 
   .btn-primary:active:not(:disabled) {
@@ -157,7 +204,7 @@
     filter: none;
   }
 
-  /* Secondary Button: Neutral surface with subtle border */
+  /* Secondary Button */
   .btn-secondary {
     background-color: var(--bg-surface);
     color: var(--text-primary);
@@ -165,9 +212,10 @@
     font-weight: 600;
     font-size: 0.875rem;
     line-height: 1.25rem;
+    min-height: 2.5rem;
     padding: 0.55rem 1rem;
-    border-radius: 0.625rem; /* 10px */
-    transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+    border-radius: 0.625rem;
+    transition: background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease;
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -176,7 +224,7 @@
 
   .btn-secondary:hover:not(:disabled) {
     background-color: var(--bg-hover);
-    border-color: var(--border);
+    border-color: var(--text-muted);
   }
 
   .btn-secondary:disabled {
@@ -190,6 +238,7 @@
     color: #ffffff;
     font-weight: 600;
     font-size: 0.875rem;
+    min-height: 2.5rem;
     padding: 0.55rem 1rem;
     border-radius: 0.625rem;
     border: 1px solid transparent;
@@ -198,7 +247,7 @@
   }
 
   .btn-danger:hover:not(:disabled) {
-    filter: brightness(0.9);
+    filter: brightness(0.92);
   }
 
   /* Success Button */
@@ -207,6 +256,7 @@
     color: #ffffff;
     font-weight: 600;
     font-size: 0.875rem;
+    min-height: 2.5rem;
     padding: 0.55rem 1rem;
     border-radius: 0.625rem;
     border: 1px solid transparent;
@@ -215,30 +265,45 @@
   }
 
   .btn-success:hover:not(:disabled) {
-    filter: brightness(0.9);
+    filter: brightness(0.92);
   }
 
-  /* Consistent Form Input Heights, Subtle Borders, Blue Focus Ring */
+  /* Consistent Form Inputs */
   .input-field {
     width: 100%;
+    min-height: 2.5rem;
     padding: 0.55rem 0.85rem;
     border: 1px solid var(--border);
-    background-color: var(--bg-surface);
+    background-color: var(--bg-input);
     color: var(--text-primary);
-    border-radius: 0.625rem; /* 10px */
+    border-radius: 0.625rem;
     font-size: 0.875rem;
     line-height: 1.25rem;
     outline: none;
-    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease, background-color 0.15s ease;
   }
 
   .input-field::placeholder {
     color: var(--text-muted);
   }
 
+  .input-field:hover:not(:disabled) {
+    border-color: var(--text-muted);
+  }
+
   .input-field:focus {
-    border-color: var(--brand-blue);
-    box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.14);
+    border-color: var(--accent);
+    background-color: var(--bg-surface);
+    box-shadow: 0 0 0 3px var(--accent-glow);
+  }
+
+  .input-field:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+  }
+
+  select.input-field {
+    cursor: pointer;
   }
 
   /* Structured Enterprise Table Container */
@@ -247,62 +312,69 @@
     background-color: var(--bg-surface);
     border: 1px solid var(--border);
     border-radius: 0.75rem;
-    overflow: hidden;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    box-shadow: var(--card-shadow);
+  }
+
+  .table-container table {
+    width: 100%;
   }
 
   /* Professional Status Badges */
-  .badge-success {
-    background-color: rgba(22, 163, 74, 0.12);
-    color: var(--status-success);
+  .badge-success,
+  .badge-warning,
+  .badge-danger,
+  .badge-info {
     font-size: 0.75rem;
     font-weight: 600;
-    padding: 0.2rem 0.6rem;
+    padding: 0.25rem 0.65rem;
     border-radius: 9999px;
     display: inline-flex;
     align-items: center;
     gap: 0.25rem;
+    border: 1px solid transparent;
+    white-space: nowrap;
+  }
+
+  .badge-success {
+    background-color: var(--status-success-bg);
+    color: var(--status-success);
+    border-color: var(--status-success-border);
   }
 
   .badge-warning {
-    background-color: rgba(217, 119, 6, 0.12);
+    background-color: var(--status-warning-bg);
     color: var(--status-warning);
-    font-size: 0.75rem;
-    font-weight: 600;
-    padding: 0.2rem 0.6rem;
-    border-radius: 9999px;
-    display: inline-flex;
-    align-items: center;
-    gap: 0.25rem;
+    border-color: var(--status-warning-border);
   }
 
   .badge-danger {
-    background-color: rgba(220, 38, 38, 0.12);
+    background-color: var(--status-danger-bg);
     color: var(--status-danger);
-    font-size: 0.75rem;
-    font-weight: 600;
-    padding: 0.2rem 0.6rem;
-    border-radius: 9999px;
-    display: inline-flex;
-    align-items: center;
-    gap: 0.25rem;
+    border-color: var(--status-danger-border);
   }
 
   .badge-info {
-    background-color: rgba(2, 132, 199, 0.12);
+    background-color: var(--status-info-bg);
     color: var(--status-info);
-    font-size: 0.75rem;
-    font-weight: 600;
-    padding: 0.2rem 0.6rem;
-    border-radius: 9999px;
-    display: inline-flex;
-    align-items: center;
-    gap: 0.25rem;
+    border-color: var(--status-info-border);
+  }
+
+  /* Hide scrollbars where needed (mobile tabs / toolbars) */
+  .no-scrollbar {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+  }
+
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
   }
 
   /* Subtle Custom Scrollbars */
   ::-webkit-scrollbar {
-    width: 6px;
-    height: 6px;
+    width: 8px;
+    height: 8px;
   }
 
   ::-webkit-scrollbar-track {
@@ -311,7 +383,7 @@
 
   ::-webkit-scrollbar-thumb {
     background: var(--border);
-    border-radius: 4px;
+    border-radius: 6px;
   }
 
   ::-webkit-scrollbar-thumb:hover {
@@ -324,30 +396,30 @@
      high readability, zero neon/oversaturated colors, comfortable for study.
      ========================================================================== */
   .student-portal {
-    --bg-primary: #F4F6F8;
+    --bg-primary: #F2F5F9;
     --bg-surface: #FFFFFF;
-    --bg-sidebar: #26374A;
-    --bg-header: #FFFFFF;
+    --bg-sidebar: #223548;
+    --bg-header: rgba(255, 255, 255, 0.94);
     --bg-input: #F8FAFC;
-    --bg-muted: #EDF1F5;
-    --bg-hover: #EAEFF4;
+    --bg-muted: #EDF2F7;
+    --bg-hover: #E8EEF5;
 
-    --brand-blue: #526F91;
-    --brand-hover: #425B78;
-    --brand-secondary: #8499AE;
+    --brand-blue: #3E6187;
+    --brand-hover: #2F4E6F;
+    --brand-secondary: #7E97B2;
     --brand-accent: #A0B5C8;
 
-    --text-primary: #273444;
-    --text-secondary: #697789;
-    --text-muted: #697789;
-    --border: #E3E8ED;
+    --text-primary: #1E2A3A;
+    --text-secondary: #5A6B7E;
+    --text-muted: #7A899B;
+    --border: #DDE5EE;
 
     /* Sidebar dedicated academic slate contrast tokens */
-    --sidebar-text: #E6EBF1;
-    --sidebar-muted: #B6C4D4;
-    --sidebar-border: #34495E;
+    --sidebar-text: #EDF2F7;
+    --sidebar-muted: #B7C5D4;
+    --sidebar-border: #2F455C;
     --sidebar-hover: rgba(160, 181, 200, 0.14);
-    --sidebar-active-bg: #526F91;
+    --sidebar-active-bg: #3E6187;
     --sidebar-active-text: #FFFFFF;
 
     /* Muted Academic Semantic Colors (Light) */
@@ -360,16 +432,17 @@
     --status-danger: #9E3F3D;
     --status-danger-bg: rgba(158, 63, 61, 0.10);
     --status-danger-border: rgba(158, 63, 61, 0.24);
-    --status-info: #526F91;
-    --status-info-bg: rgba(82, 111, 145, 0.11);
-    --status-info-border: rgba(82, 111, 145, 0.25);
+    --status-info: #3E6187;
+    --status-info-bg: rgba(62, 97, 135, 0.11);
+    --status-info-border: rgba(62, 97, 135, 0.25);
 
-    --accent: #526F91;
-    --accent-hover: #425B78;
-    --accent-subtle: rgba(160, 181, 200, 0.22);
+    --accent: #3E6187;
+    --accent-hover: #2F4E6F;
+    --accent-subtle: rgba(126, 151, 178, 0.18);
+    --accent-glow: rgba(62, 97, 135, 0.16);
     --btn-primary-text: #FFFFFF;
-    --card-shadow: 0 1px 2px rgba(39, 52, 68, 0.04);
-    --card-shadow-hover: 0 2px 6px rgba(39, 52, 68, 0.06);
+    --card-shadow: 0 1px 2px rgba(30, 42, 58, 0.05), 0 1px 3px rgba(30, 42, 58, 0.04);
+    --card-shadow-hover: 0 6px 16px -6px rgba(30, 42, 58, 0.14);
 
     background-color: var(--bg-primary);
     color: var(--text-primary);
@@ -377,58 +450,59 @@
   }
 
   [data-theme="dark"] .student-portal {
-    --bg-primary: #1B222B;
-    --bg-surface: #252E39;
-    --bg-sidebar: #171F29;
-    --bg-header: #252E39;
-    --bg-input: #293440;
-    --bg-muted: #202934;
-    --bg-hover: #2D3846;
+    --bg-primary: #141B24;
+    --bg-surface: #1C2530;
+    --bg-sidebar: #101821;
+    --bg-header: rgba(28, 37, 48, 0.94);
+    --bg-input: #212C39;
+    --bg-muted: #18212B;
+    --bg-hover: #263241;
 
-    --brand-blue: #829DBB;
-    --brand-hover: #94AECB;
+    --brand-blue: #7E9DBF;
+    --brand-hover: #95B2D1;
     --brand-secondary: #71869E;
     --brand-accent: #A0B5C8;
 
-    --text-primary: #E6EBF1;
-    --text-secondary: #A4AFBC;
-    --text-muted: #A4AFBC;
-    --border: #35414E;
+    --text-primary: #EAF0F6;
+    --text-secondary: #B0BDCC;
+    --text-muted: #93A2B4;
+    --border: #2E3B4A;
 
-    --sidebar-text: #E6EBF1;
-    --sidebar-muted: #A4AFBC;
-    --sidebar-border: #273240;
+    --sidebar-text: #EDF2F7;
+    --sidebar-muted: #A4B2C1;
+    --sidebar-border: #24313F;
     --sidebar-hover: rgba(160, 181, 200, 0.10);
-    --sidebar-active-bg: #252E39;
-    --sidebar-active-text: #E6EBF1;
+    --sidebar-active-bg: #1C2530;
+    --sidebar-active-text: #EAF0F6;
 
     /* Muted Academic Semantic Colors (Dark) */
-    --status-success: #79B79A;
-    --status-success-bg: rgba(121, 183, 154, 0.14);
-    --status-success-border: rgba(121, 183, 154, 0.28);
-    --status-warning: #D1A66F;
-    --status-warning-bg: rgba(209, 166, 111, 0.14);
-    --status-warning-border: rgba(209, 166, 111, 0.28);
-    --status-danger: #CF7E7C;
-    --status-danger-bg: rgba(207, 126, 124, 0.14);
-    --status-danger-border: rgba(207, 126, 124, 0.28);
-    --status-info: #829DBB;
-    --status-info-bg: rgba(130, 157, 187, 0.15);
-    --status-info-border: rgba(130, 157, 187, 0.30);
+    --status-success: #7BC0A1;
+    --status-success-bg: rgba(123, 192, 161, 0.14);
+    --status-success-border: rgba(123, 192, 161, 0.28);
+    --status-warning: #D6AC76;
+    --status-warning-bg: rgba(214, 172, 118, 0.14);
+    --status-warning-border: rgba(214, 172, 118, 0.28);
+    --status-danger: #D48A88;
+    --status-danger-bg: rgba(212, 138, 136, 0.14);
+    --status-danger-border: rgba(212, 138, 136, 0.28);
+    --status-info: #8AA9C9;
+    --status-info-bg: rgba(138, 169, 201, 0.15);
+    --status-info-border: rgba(138, 169, 201, 0.30);
 
-    --accent: #829DBB;
-    --accent-hover: #94AECB;
-    --accent-subtle: rgba(130, 157, 187, 0.16);
-    --btn-primary-text: #141B23;
-    --card-shadow: 0 1px 2px rgba(0, 0, 0, 0.18);
-    --card-shadow-hover: 0 2px 8px rgba(0, 0, 0, 0.24);
+    --accent: #8AA9C9;
+    --accent-hover: #A6C1DB;
+    --accent-subtle: rgba(138, 169, 201, 0.16);
+    --accent-glow: rgba(138, 169, 201, 0.22);
+    --btn-primary-text: #0F171F;
+    --card-shadow: 0 1px 2px rgba(0, 0, 0, 0.22), 0 2px 6px rgba(0, 0, 0, 0.14);
+    --card-shadow-hover: 0 8px 20px -8px rgba(0, 0, 0, 0.50);
   }
 
-  /* Crisp, non-over-rounded academic surfaces & controls inside Student Portal */
+  /* Crisp academic surfaces & controls inside Student Portal */
   .student-portal .card {
     background-color: var(--bg-surface);
     border: 1px solid var(--border);
-    border-radius: 0.5rem; /* 8px crisp academic card */
+    border-radius: 0.625rem;
     box-shadow: var(--card-shadow);
   }
 
@@ -439,20 +513,21 @@
   .student-portal .btn-primary {
     background-color: var(--brand-blue);
     color: var(--btn-primary-text);
-    border-radius: 0.375rem; /* 6px crisp button */
+    border-radius: 0.5rem;
     font-weight: 600;
     box-shadow: none;
   }
 
   .student-portal .btn-primary:hover:not(:disabled) {
     background-color: var(--brand-hover);
+    box-shadow: none;
   }
 
   .student-portal .btn-secondary {
     background-color: var(--bg-surface);
     color: var(--text-primary);
     border: 1px solid var(--border);
-    border-radius: 0.375rem; /* 6px crisp button */
+    border-radius: 0.5rem;
     font-weight: 500;
     box-shadow: none;
   }
@@ -466,7 +541,7 @@
     background-color: var(--bg-input);
     color: var(--text-primary);
     border: 1px solid var(--border);
-    border-radius: 0.375rem; /* 6px crisp input */
+    border-radius: 0.5rem;
   }
 
   .student-portal .input-field::placeholder {
@@ -476,7 +551,8 @@
 
   .student-portal .input-field:focus {
     border-color: var(--brand-blue);
-    box-shadow: 0 0 0 2px rgba(82, 111, 145, 0.18);
+    background-color: var(--bg-surface);
+    box-shadow: 0 0 0 3px var(--accent-glow);
   }
 
   /* Semantic Academic Badges (6px radius instead of round pills) */
@@ -484,13 +560,14 @@
     display: inline-flex;
     align-items: center;
     gap: 0.3rem;
-    padding: 0.2rem 0.55rem;
+    padding: 0.22rem 0.55rem;
     border-radius: 0.3rem;
     font-size: 0.72rem;
     font-weight: 600;
     border: 1px solid var(--border);
     background-color: var(--bg-muted);
     color: var(--text-secondary);
+    white-space: nowrap;
   }
 
   .student-portal .academic-badge-success {
@@ -515,5 +592,42 @@
     background-color: var(--status-info-bg);
     color: var(--status-info);
     border-color: var(--status-info-border);
+  }
+}
+
+@layer utilities {
+  /* Mobile / Touch ergonomics */
+  @media (max-width: 640px) {
+    .card {
+      padding: 1rem;
+    }
+
+    .input-field,
+    select.input-field,
+    textarea.input-field {
+      /* 16px prevents automatic zoom on iOS when focusing inputs */
+      font-size: 16px;
+      min-height: 44px;
+    }
+  }
+
+  @media (pointer: coarse) {
+    .btn-primary,
+    .btn-secondary,
+    .btn-danger,
+    .btn-success {
+      min-height: 44px;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
   }
 }

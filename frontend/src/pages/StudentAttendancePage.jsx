@@ -62,7 +62,7 @@ const StudentAttendancePage = () => {
     if (student) fetchAttendance(cacheKey && clientCache.has(cacheKey) ? true : false);
   }, [student, fetchAttendance, cacheKey]);
 
-  useLiveRefresh(fetchAttendance, 10000, ['ATTENDANCE_UPDATED']);
+  useLiveRefresh(fetchAttendance, 30000, ['ATTENDANCE_UPDATED']);
 
   const { summary, history } = data;
 

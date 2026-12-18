@@ -16,6 +16,7 @@ import {
 import { useLiveRefresh, subscribeLiveUpdate } from '../utils/liveSync';
 import { clientCache } from '../utils/clientCache';
 import { formatDateTimeDisplay } from '../utils/dateTimeUtils';
+import LoadErrorState from '../components/LoadErrorState';
 
 const StudentDashboardPage = () => {
   const initialStudent = (() => {
@@ -34,6 +35,7 @@ const StudentDashboardPage = () => {
 
   const [dashboard, setDashboard] = useState(cached);
   const [loading, setLoading] = useState(!cached);
+  const [loadError, setLoadError] = useState('');
   const navigate = useNavigate();
 
   const fetchDashboard = useCallback(
@@ -46,9 +48,16 @@ const StudentDashboardPage = () => {
         if (!sid) return;
         const { data } = await api.get(`/student/dashboard/${sid}`);
         setDashboard(data);
+        setLoadError('');
         if (cacheKey) clientCache.set(cacheKey, data);
       } catch (error) {
+        if (error?.code === 'SESSION_EXPIRED') return;
         console.error('Failed to load student dashboard:', error);
+        setLoadError(
+          error?.friendlyMessage ||
+            error?.response?.data?.message ||
+            'Unable to load your dashboard. Please try again.'
+        );
       } finally {
         if (!silent) setLoading(false);
       }
@@ -76,7 +85,7 @@ const StudentDashboardPage = () => {
     return unsubscribe;
   }, []);
 
-  useLiveRefresh(fetchDashboard, 12000, [
+  useLiveRefresh(fetchDashboard, 30000, [
     'ATTENDANCE_UPDATED',
     'ASSIGNMENT_CREATED',
     'ASSIGNMENT_UPDATED',
@@ -133,6 +142,12 @@ const StudentDashboardPage = () => {
               </Link>
             </div>
           </div>
+
+          <LoadErrorState
+            message={loadError}
+            onRetry={() => fetchDashboard(false)}
+            retrying={loading}
+          />
 
           {/* Academic Metric Summary Row */}
           {loading ? (

@@ -131,7 +131,7 @@ const AdminResultsPage = () => {
     fetchData(clientCache.has('admin_results_page') ? true : false);
   }, []);
 
-  useLiveRefresh(() => fetchData(true), 15000, ['QUIZ_RESULT_DELETED', 'QUIZ_SUBMITTED', 'QUIZ_RESULT_GRADED']);
+  useLiveRefresh(() => fetchData(true), 30000, ['QUIZ_RESULT_DELETED', 'QUIZ_SUBMITTED', 'QUIZ_RESULT_GRADED']);
 
   const handleFilter = async () => {
     setLoading(true);

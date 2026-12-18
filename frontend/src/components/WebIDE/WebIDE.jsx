@@ -1295,12 +1295,18 @@ export default function WebIDE({
     const file = e.target.files?.[0];
     if (!file) return;
 
-    const toastId = toast.loading('Extracting files from ZIP...');
+    if (file.size > 120 * 1024 * 1024) {
+      toast.error('ZIP is too large. Remove node_modules or use a smaller archive / link submission.');
+      if (zipInputRef.current) zipInputRef.current.value = '';
+      return;
+    }
+
+    const toastId = toast.loading('Extracting React / web project (ignoring node_modules)...');
     try {
       const extracted = await extractZipToProjectFiles(file);
       const count = Object.keys(extracted).length;
       if (count === 0) {
-        toast.error('No supported web files found in ZIP', { id: toastId });
+        toast.error('No supported source files found in ZIP (src/, index.html, package.json).', { id: toastId });
         return;
       }
       const nextFiles = hydrateProjectWithScaffold(extracted, projectType);
@@ -1308,10 +1314,11 @@ export default function WebIDE({
       const first = getDefaultActiveFile(nextFiles, projectType);
       setActiveFile(first);
       setOpenTabs(getDefaultOpenTabs(nextFiles, projectType));
-      toast.success(`Imported ${count} file(s) from ZIP!`, { id: toastId });
+      setMobileTab('code');
+      toast.success(`Imported ${count} source file(s) — node_modules skipped`, { id: toastId });
     } catch (err) {
       console.error(err);
-      toast.error('Failed to extract ZIP archive', { id: toastId });
+      toast.error(err?.message || 'Failed to read ZIP archive. Please re-zip your project folder.', { id: toastId });
     } finally {
       if (zipInputRef.current) zipInputRef.current.value = '';
     }
@@ -1764,6 +1771,16 @@ export default function WebIDE({
     ? 'src/App.jsx'
     : 'index.html';
 
+  const workspaceLabel = isPythonProject
+    ? 'Python 3'
+    : isMernProject
+    ? 'MERN Stack'
+    : isNodeProject
+    ? 'Node + Express'
+    : isReactProject
+    ? 'React'
+    : 'HTML / CSS / JS';
+
   const totalMongoDocs = useMemo(
     () =>
       Object.values(mongoSnapshot || {}).reduce(
@@ -1779,7 +1796,7 @@ export default function WebIDE({
       className="flex flex-col h-full w-full bg-[var(--bg-primary)] text-[var(--text-primary)] relative overflow-hidden select-none"
     >
       {/* Top IDE Action Toolbar */}
-      <div className="flex items-center justify-between px-2.5 sm:px-4 py-2 bg-[var(--bg-surface)] border-b border-[var(--border)] z-20 gap-2 shrink-0">
+      <div className="flex items-center justify-between px-2.5 sm:px-4 py-2 bg-[var(--bg-surface)] border-b border-[var(--border)] z-20 gap-2 shrink-0 shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
         <div className="flex items-center gap-1.5 sm:gap-2.5 min-w-0">
           {/* Run / Compile Button (or Stop button while Python runs) */}
           {isPythonProject && pyRunning ? (
@@ -1859,68 +1876,14 @@ export default function WebIDE({
             <span>{previewMode === 'hidden' ? 'Show Output' : 'Hide Output'}</span>
           </button>
 
-          {/* Mobile 3-Way Segmented Switcher (< md screens) */}
-          <div className="flex md:hidden items-center bg-[var(--bg-muted)] p-0.5 rounded-lg border border-[var(--border)] text-[11px]">
-            <button
-              type="button"
-              onClick={() => setMobileTab('files')}
-              className={`px-2 py-1 rounded-md font-semibold flex items-center gap-1 transition-colors ${
-                mobileTab === 'files'
-                  ? 'bg-[var(--bg-surface)] text-[var(--accent)] shadow-xs font-bold'
-                  : 'text-[var(--text-secondary)]'
-              }`}
-            >
-              <Folder size={12} />
-              <span>Files</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setMobileTab('code')}
-              className={`px-2 py-1 rounded-md font-semibold flex items-center gap-1 transition-colors ${
-                mobileTab === 'code'
-                  ? 'bg-[var(--bg-surface)] text-[var(--accent)] shadow-xs font-bold'
-                  : 'text-[var(--text-secondary)]'
-              }`}
-            >
-              <Code size={12} />
-              <span>Code</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                runCode();
-                setMobileTab('preview');
-              }}
-              className={`px-2 py-1 rounded-md font-semibold flex items-center gap-1 transition-colors ${
-                mobileTab === 'preview'
-                  ? 'bg-[var(--bg-surface)] text-[var(--accent)] shadow-xs font-bold'
-                  : 'text-[var(--text-secondary)]'
-              }`}
-            >
-              {isPythonProject ? (
-                <Terminal size={12} />
-              ) : isNodeProject ? (
-                <Server size={12} />
-              ) : isMernProject ? (
-                <Layers size={12} />
-              ) : (
-                <Eye size={12} />
-              )}
-              <span>
-                {isPythonProject
-                  ? 'Console'
-                  : isNodeProject
-                  ? 'API'
-                  : isMernProject
-                  ? 'App/DB'
-                  : 'Output'}
-              </span>
-            </button>
-          </div>
         </div>
 
         {/* Right Side Status / Submit */}
         <div className="flex items-center gap-2 shrink-0">
+          <span className="hidden md:inline-flex items-center gap-1.5 text-[11px] font-semibold text-[var(--text-secondary)] bg-[var(--bg-muted)] border border-[var(--border)] px-2.5 py-1 rounded-lg whitespace-nowrap">
+            <span className="w-1.5 h-1.5 rounded-full bg-[var(--accent)]" />
+            {workspaceLabel}
+          </span>
           {!readOnly && typeof onSubmit === 'function' && (
             <button
               type="button"
@@ -1947,6 +1910,60 @@ export default function WebIDE({
             </span>
           )}
         </div>
+      </div>
+
+      {/* Mobile Workspace Switcher (Files / Code / Output) */}
+      <div className="md:hidden flex items-center gap-1 p-1.5 bg-[var(--bg-surface)] border-b border-[var(--border)] shrink-0 z-10">
+        {[
+          {
+            id: 'files',
+            label: 'Files',
+            icon: Folder,
+          },
+          {
+            id: 'code',
+            label: 'Code',
+            icon: Code,
+          },
+          {
+            id: 'preview',
+            label: isPythonProject
+              ? 'Console'
+              : isNodeProject
+              ? 'API'
+              : isMernProject
+              ? 'App / DB'
+              : 'Output',
+            icon: isPythonProject
+              ? Terminal
+              : isNodeProject
+              ? Server
+              : isMernProject
+              ? Layers
+              : Eye,
+          },
+        ].map((tab) => {
+          const TabIcon = tab.icon;
+          const active = mobileTab === tab.id;
+          return (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => {
+                if (tab.id === 'preview') runCode();
+                setMobileTab(tab.id);
+              }}
+              className={`flex-1 min-h-[38px] py-1.5 px-2 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors ${
+                active
+                  ? 'bg-[var(--accent-subtle)] text-[var(--accent)] border border-[var(--accent)]/25'
+                  : 'text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] border border-transparent'
+              }`}
+            >
+              <TabIcon size={14} />
+              <span>{tab.label}</span>
+            </button>
+          );
+        })}
       </div>
 
       {/* Main Split Workspace */}
@@ -2538,8 +2555,9 @@ export default function WebIDE({
               </div>
 
               {/* Iframe Preview Viewport */}
-              <div className="flex-1 overflow-auto bg-slate-100 dark:bg-slate-900 flex justify-center items-start min-h-0">
+              <div className="flex-1 overflow-auto bg-[var(--bg-muted)] flex justify-center items-start min-h-0 p-0 sm:p-2">
                 <div
+                  className="border-x border-[var(--border)] shadow-sm"
                   style={{
                     width: deviceWidth,
                     height: '100%',
@@ -2608,6 +2626,26 @@ export default function WebIDE({
               </div>
             </>
           )}
+        </div>
+      </div>
+
+      {/* IDE Status Bar */}
+      <div className="hidden sm:flex items-center justify-between gap-3 px-3 h-7 bg-[var(--bg-surface)] border-t border-[var(--border)] text-[11px] text-[var(--text-secondary)] shrink-0">
+        <div className="flex items-center gap-3 min-w-0">
+          <span className="inline-flex items-center gap-1.5 font-semibold text-[var(--text-primary)] truncate">
+            <Code size={12} className="text-[var(--accent)]" />
+            {workspaceLabel}
+          </span>
+          <span className="truncate font-mono text-[10px] text-[var(--text-muted)]">
+            {activeFile || 'No file selected'}
+          </span>
+        </div>
+        <div className="flex items-center gap-3 shrink-0 text-[10px]">
+          <span className="inline-flex items-center gap-1.5">
+            <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+            {readOnly ? 'Read-only review' : studentId && assignmentId ? 'Workspace auto-saved' : 'Local workspace'}
+          </span>
+          <span className="hidden lg:inline">UTF-8</span>
         </div>
       </div>
 

@@ -141,7 +141,7 @@ const AdminDashboard = () => {
     fetchData(!clientCache.has('admin_dashboard') ? false : true);
   }, []);
 
-  useLiveRefresh(() => fetchData(true), 15000, [
+  useLiveRefresh(() => fetchData(true), 30000, [
     'QUIZ_CREATED',
     'QUIZ_DELETED',
     'QUIZ_SUBMITTED',

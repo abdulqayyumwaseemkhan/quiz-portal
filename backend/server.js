@@ -17,6 +17,9 @@ const attendanceRoutes = require('./routes/attendanceRoutes');
 
 const app = express();
 
+// Trust Vercel's proxy so client IPs are read correctly by rate limiting
+app.set('trust proxy', 1);
+
 // Connect to Database
 connectDB();
 
@@ -69,16 +72,31 @@ app.use(cors({
 
 app.use(express.json({ limit: '4mb' }));
 
-// Rate limiters tuned for 100+ concurrent students on shared campus IPs
+// Rate limiters tuned for concurrent students on shared campus IPs.
+// Students share one public IP on campus Wi-Fi, and each page polls for updates,
+// so the general API budget must comfortably cover hundreds of students.
 const apiLimiter = rateLimit({
   windowMs: 60 * 1000, // 1 minute
-  max: 600, // 600 req/min per IP
+  max: Number(process.env.API_RATE_LIMIT_MAX) || 4000,
   standardHeaders: true,
   legacyHeaders: false,
+  skip: (req) => req.method === 'OPTIONS',
   message: { message: 'Too many requests from this IP, please try again shortly.' },
 });
 
+// Tighter protection for login endpoints against brute-force attempts.
+const authLimiter = rateLimit({
+  windowMs: 10 * 60 * 1000, // 10 minutes
+  max: Number(process.env.AUTH_RATE_LIMIT_MAX) || 400,
+  standardHeaders: true,
+  legacyHeaders: false,
+  skipSuccessfulRequests: true,
+  message: { message: 'Too many failed login attempts. Please wait a few minutes and try again.' },
+});
+
 app.use('/api', apiLimiter);
+app.use('/api/admin/login', authLimiter);
+app.use('/api/student/login', authLimiter);
 
 // Ensure MongoDB connection is established before handling any API route on Vercel serverless cold starts
 app.use('/api', async (req, res, next) => {

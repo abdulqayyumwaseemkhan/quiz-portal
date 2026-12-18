@@ -408,7 +408,7 @@ const AssignmentSubmissionsPage = () => {
   }, [fetchData]);
 
   // Live silent background sync: revalidates when a student submits an assignment or when admin re-focuses tab
-  useLiveRefresh(fetchData, 8000, ['ASSIGNMENT_SUBMITTED']);
+  useLiveRefresh(fetchData, 30000, ['ASSIGNMENT_SUBMITTED']);
 
   const handleFilter = async () => {
     setLoading(true);

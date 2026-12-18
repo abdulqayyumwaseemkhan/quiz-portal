@@ -25,8 +25,12 @@ import StudentNavbar from '../components/StudentNavbar';
 import WebIDE from '../components/WebIDE/WebIDE';
 import { broadcastLiveUpdate, useLiveRefresh } from '../utils/liveSync';
 import { clientCache } from '../utils/clientCache';
-import { sanitizeProjectZipForUpload } from '../utils/zipAndRepoExtractor';
+import {
+  sanitizeProjectZipForUpload,
+  extractRemoteZipToProjectFiles,
+} from '../utils/zipAndRepoExtractor';
 import { formatDateTimeDisplay, getDueRelativeLabel } from '../utils/dateTimeUtils';
+import LoadErrorState from '../components/LoadErrorState';
 
 function ensureHttpsUrl(raw = '') {
   if (!raw || typeof raw !== 'string') return '';
@@ -82,6 +86,7 @@ const AssignmentCard = ({ assignment, student, setIdeAssignment, onSubmitted, no
   const [expandedDesc, setExpandedDesc] = useState(false);
   const [zipInfoNote, setZipInfoNote] = useState('');
   const [optimizingZip, setOptimizingZip] = useState(false);
+  const [openingZip, setOpeningZip] = useState(false);
 
   const categoryKey =
     assignment.category || (assignment.projectType === 'document' ? 'research' : 'coding');
@@ -264,6 +269,33 @@ const AssignmentCard = ({ assignment, student, setIdeAssignment, onSubmitted, no
     }
   };
 
+  const handleOpenZipInIde = async () => {
+    if (!status?.fileUrl) return;
+    setOpeningZip(true);
+    const toastId = toast.loading('Loading your ZIP into Web IDE...');
+    try {
+      const filesObj = await extractRemoteZipToProjectFiles(status.fileUrl);
+      if (!filesObj || Object.keys(filesObj).length === 0) {
+        throw new Error('No supported source files found in this ZIP.');
+      }
+      toast.success(`Loaded ${Object.keys(filesObj).length} files into Web IDE`, { id: toastId });
+      setIdeAssignment({
+        assignment,
+        status,
+        readOnly: status.marksObtained !== null && status.marksObtained !== undefined,
+        extractedFiles: filesObj,
+      });
+    } catch (err) {
+      console.error(err);
+      toast.error(
+        err?.message || 'Could not load ZIP. You can still download the file or share a GitHub / live link.',
+        { id: toastId }
+      );
+    } finally {
+      setOpeningZip(false);
+    }
+  };
+
   const renderCategoryInputs = () => (
     <>
       {categoryKey === 'research' && (
@@ -422,32 +454,48 @@ const AssignmentCard = ({ assignment, student, setIdeAssignment, onSubmitted, no
 
       {(categoryKey === 'coding' || categoryKey === 'general') && (
         <>
-          <div className="relative">
-            <Globe
-              className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--text-secondary)]"
-              size={14}
-            />
-            <input
-              type="text"
-              placeholder="Live URL"
-              className="input-field pl-8 py-2 text-xs"
-              value={liveUrl}
-              onChange={(e) => setLiveUrl(e.target.value)}
-            />
+          <div className="space-y-1">
+            <label className="block text-[11px] font-medium text-[var(--text-secondary)]">
+              Live Deployed URL (optional)
+            </label>
+            <div className="relative">
+              <Globe
+                className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--text-secondary)]"
+                size={14}
+              />
+              <input
+                type="url"
+                inputMode="url"
+                autoCapitalize="none"
+                autoCorrect="off"
+                placeholder="https://your-project.vercel.app"
+                className="input-field pl-8 py-2 text-xs"
+                value={liveUrl}
+                onChange={(e) => setLiveUrl(e.target.value)}
+              />
+            </div>
           </div>
 
-          <div className="relative">
-            <Code2
-              className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--text-secondary)]"
-              size={14}
-            />
-            <input
-              type="text"
-              placeholder="GitHub repo URL"
-              className="input-field pl-8 py-2 text-xs"
-              value={githubUrl}
-              onChange={(e) => setGithubUrl(e.target.value)}
-            />
+          <div className="space-y-1">
+            <label className="block text-[11px] font-medium text-[var(--text-secondary)]">
+              GitHub Repository URL (optional)
+            </label>
+            <div className="relative">
+              <Code2
+                className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--text-secondary)]"
+                size={14}
+              />
+              <input
+                type="url"
+                inputMode="url"
+                autoCapitalize="none"
+                autoCorrect="off"
+                placeholder="https://github.com/username/project"
+                className="input-field pl-8 py-2 text-xs"
+                value={githubUrl}
+                onChange={(e) => setGithubUrl(e.target.value)}
+              />
+            </div>
           </div>
         </>
       )}
@@ -470,7 +518,9 @@ const AssignmentCard = ({ assignment, student, setIdeAssignment, onSubmitted, no
               ? 'Upload .pptx / .pdf'
               : categoryKey === 'video'
               ? 'Upload video'
-              : 'Upload .zip'}
+              : assignment.projectType === 'react'
+              ? 'Upload React ZIP (node_modules auto-removed)'
+              : 'Upload project ZIP'}
             {!file && !optimizingZip && (
               <span className="text-[var(--text-muted)] font-normal"> · max 4MB</span>
             )}
@@ -501,6 +551,12 @@ const AssignmentCard = ({ assignment, student, setIdeAssignment, onSubmitted, no
         <p className="text-[11px] font-medium text-[var(--status-success)] flex items-center gap-1.5">
           <CheckCircle size={12} className="shrink-0" />
           <span>{zipInfoNote}</span>
+        </p>
+      )}
+
+      {categoryKey === 'coding' && !zipInfoNote && (
+        <p className="text-[11px] leading-relaxed text-[var(--text-secondary)]">
+          React ZIP me <span className="font-semibold">node_modules</span> ho to bhi chalega — upload par khud remove ho jayega. Ya sirf Live / GitHub link share kar dein.
         </p>
       )}
 
@@ -647,14 +703,28 @@ const AssignmentCard = ({ assignment, student, setIdeAssignment, onSubmitted, no
                 </button>
               )}
               {status.fileUrl && (
-                <a
-                  href={status.fileUrl}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="btn-secondary w-full py-2 text-xs flex items-center justify-center gap-1.5"
-                >
-                  <FileArchive size={14} /> Download Submitted File
-                </a>
+                <div className="flex flex-col gap-2">
+                  <a
+                    href={status.fileUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="btn-secondary w-full py-2 text-xs flex items-center justify-center gap-1.5"
+                  >
+                    <FileArchive size={14} /> Download Submitted File
+                  </a>
+                  {categoryKey === 'coding' &&
+                    /(zip|application\/zip)/i.test(`${status.originalFileName || ''} ${status.fileUrl || ''}`) && (
+                      <button
+                        type="button"
+                        onClick={handleOpenZipInIde}
+                        disabled={openingZip}
+                        className="btn-secondary w-full py-2 text-xs flex items-center justify-center gap-1.5 disabled:opacity-50"
+                      >
+                        <Code2 size={14} />
+                        {openingZip ? 'Loading ZIP...' : 'Open ZIP in Web IDE'}
+                      </button>
+                    )}
+                </div>
               )}
               {safeStatusDriveLink && safeStatusDriveLink !== safeStatusLiveUrl && (
                 <a
@@ -761,6 +831,7 @@ const StudentAssignmentsPage = () => {
   const [searchTerm, setSearchTerm] = useState('');
   const [filterStatus, setFilterStatus] = useState('');
   const [loading, setLoading] = useState(!cached);
+  const [loadError, setLoadError] = useState('');
   const [ideAssignment, setIdeAssignment] = useState(null);
   const [nowMs, setNowMs] = useState(() => Date.now());
 
@@ -783,9 +854,16 @@ const StudentAssignmentsPage = () => {
       try {
         const { data } = await API.get(`/student/assignments/${student.studentId}`);
         setAssignments(data);
+        setLoadError('');
         if (cacheKey) clientCache.set(cacheKey, data);
       } catch (error) {
+        if (error?.code === 'SESSION_EXPIRED') return;
         console.error(error);
+        setLoadError(
+          error?.friendlyMessage ||
+            error?.response?.data?.message ||
+            'Unable to load assignments. Please try again.'
+        );
       } finally {
         if (!silent) setLoading(false);
       }
@@ -797,7 +875,7 @@ const StudentAssignmentsPage = () => {
     if (student) fetchAssignments(cacheKey && clientCache.has(cacheKey) ? true : false);
   }, [student, fetchAssignments, cacheKey]);
 
-  useLiveRefresh(fetchAssignments, 8000, [
+  useLiveRefresh(fetchAssignments, 30000, [
     'ASSIGNMENT_GRADED',
     'ASSIGNMENT_CREATED',
     'ASSIGNMENT_UPDATED',
@@ -870,7 +948,7 @@ const StudentAssignmentsPage = () => {
         </div>
         <div className="flex-1 min-h-0">
           <WebIDE
-            initialProjectData={ideAssignment.status?.projectData}
+            initialProjectData={ideAssignment.extractedFiles || ideAssignment.status?.projectData}
             onSubmit={handleIdeSubmit}
             studentId={student.studentId}
             assignmentId={ideAssignment.assignment._id}
@@ -920,6 +998,13 @@ const StudentAssignmentsPage = () => {
             </select>
           </div>
 
+          <LoadErrorState
+            message={loadError}
+            onRetry={() => fetchAssignments(false)}
+            retrying={loading}
+            className="mb-5"
+          />
+
           {loading ? (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
               {[1, 2, 3].map((n) => (
@@ -944,7 +1029,7 @@ const StudentAssignmentsPage = () => {
             </div>
           )}
 
-          {filteredAssignments.length === 0 && !loading && (
+          {filteredAssignments.length === 0 && !loading && !loadError && (
             <div className="card p-12 text-center">
               <FileArchive className="mx-auto text-[var(--text-secondary)] mb-3" size={34} />
               <p className="font-semibold text-base text-[var(--text-primary)]">

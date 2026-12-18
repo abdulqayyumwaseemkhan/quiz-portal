@@ -121,7 +121,7 @@ const StudentPracticeIdePage = () => {
     };
   }, [isAdminUser, applyServerSettings]);
 
-  useLiveRefresh(fetchIdeSettings, 20000, ['IDE_SETTINGS_UPDATED']);
+  useLiveRefresh(fetchIdeSettings, 30000, ['IDE_SETTINGS_UPDATED']);
 
   const canAccessHtml = ideSettings.enableHtmlPracticeIde || isAdminUser;
   const canAccessReact = ideSettings.enableReactPracticeIde || isAdminUser;

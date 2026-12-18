@@ -81,7 +81,7 @@ const StudentLecturesPage = () => {
     if (student) fetchLectures(cacheKey && clientCache.has(cacheKey) ? true : false);
   }, [student, fetchLectures, cacheKey]);
 
-  useLiveRefresh(() => fetchLectures(true), 15000, [
+  useLiveRefresh(() => fetchLectures(true), 30000, [
     'LECTURE_CREATED',
     'LECTURE_UPDATED',
     'LECTURE_DELETED',

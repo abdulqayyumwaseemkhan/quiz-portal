@@ -43,10 +43,21 @@ const IGNORED_PATH_SEGMENTS = [
   '.git/',
   '.next/',
   '.vite/',
+  '.turbo/',
+  '.parcel-cache/',
+  '.cache/',
+  '.nuxt/',
+  '.svelte-kit/',
+  '.vercel/',
   'dist/',
   'build/',
+  'out/',
   'coverage/',
 ];
+
+// Guard against browser memory crashes from enormous archives (e.g. uploaded with node_modules)
+const MAX_ZIP_SAFE_BYTES = 120 * 1024 * 1024;
+const MAX_SANITIZED_BYTES = 3.8 * 1024 * 1024;
 
 const IGNORED_LOCKFILES = new Set([
   'package-lock.json',
@@ -101,10 +112,41 @@ export function clearExtractionCache() {
  */
 export async function sanitizeProjectZipForUpload(file) {
   const originalBytes = file.size;
+
+  if (originalBytes > MAX_ZIP_SAFE_BYTES) {
+    throw new Error(
+      'This ZIP is too large to process in the browser. Remove node_modules before zipping, or share a GitHub / Drive link instead.'
+    );
+  }
+
   const zip = await JSZip.loadAsync(file);
   const allPaths = Object.keys(zip.files);
 
-  let strippedHeavyItems = false;
+  // Fast path: nothing to strip and already small => return original file untouched
+  const entriesToStrip = allPaths.filter((rawPath) => {
+    if (zip.files[rawPath].dir) return false;
+    const norm = rawPath.replace(/\\/g, '/');
+    const baseName = norm.split('/').pop() || '';
+    return shouldIgnoreZipEntry(norm) || IGNORED_LOCKFILES.has(baseName);
+  });
+
+  if (entriesToStrip.length === 0 && originalBytes <= MAX_SANITIZED_BYTES) {
+    const keptFileCount = allPaths.filter((p) => !zip.files[p].dir).length;
+    if (keptFileCount === 0) {
+      throw new Error(
+        'This ZIP is empty. Please zip your project folder (including package.json and src/).'
+      );
+    }
+    return {
+      file,
+      wasCleaned: false,
+      originalBytes,
+      cleanedBytes: originalBytes,
+      keptFileCount,
+    };
+  }
+
+  const strippedHeavyItems = entriesToStrip.length > 0;
   const cleanZip = new JSZip();
   let keptFileCount = 0;
 
@@ -116,7 +158,6 @@ export async function sanitizeProjectZipForUpload(file) {
     const baseName = norm.split('/').pop() || '';
 
     if (shouldIgnoreZipEntry(norm) || IGNORED_LOCKFILES.has(baseName)) {
-      strippedHeavyItems = true;
       continue;
     }
 
@@ -131,8 +172,8 @@ export async function sanitizeProjectZipForUpload(file) {
     );
   }
 
-  // If nothing heavy was stripped and file is already comfortably under 3.8MB, return original untouched
-  if (!strippedHeavyItems && originalBytes <= 3.8 * 1024 * 1024) {
+  // If nothing heavy was stripped and file is already comfortably under limit, return original untouched
+  if (!strippedHeavyItems && originalBytes <= MAX_SANITIZED_BYTES) {
     return {
       file,
       wasCleaned: false,
@@ -186,25 +227,33 @@ function stripCommonWrapperFolders(paths = []) {
     'utils',
   ]);
 
-  let currentPrefix = '';
-  while (true) {
-    const first = paths[0].slice(currentPrefix.length);
-    const slashIdx = first.indexOf('/');
-    if (slashIdx === -1) break;
+  let prefix = '';
+  let current = paths.slice();
+  const isStrayRootDoc = (p) =>
+    /^(readme|license|licence|\.gitignore|\.env|notes?)(\.|$)/i.test(p);
 
-    const folderName = first.slice(0, slashIdx);
-    if (!folderName || PROTECTED_ROOT_DIRS.has(folderName.toLowerCase())) {
+  while (true) {
+    const nested = current.filter((p) => p.includes('/'));
+    if (nested.length === 0) break;
+
+    const topDirs = new Set(nested.map((p) => p.split('/')[0]));
+    if (topDirs.size !== 1) break;
+
+    const top = [...topDirs][0];
+    if (!top || PROTECTED_ROOT_DIRS.has(top.toLowerCase())) break;
+
+    const strayRootFiles = current.filter((p) => !p.includes('/'));
+    if (strayRootFiles.length > 0 && !strayRootFiles.every(isStrayRootDoc)) {
       break;
     }
 
-    const candidatePrefix = `${currentPrefix}${folderName}/`;
-    const allMatch = paths.every((p) => p.startsWith(candidatePrefix));
-    if (!allMatch) break;
-
-    currentPrefix = candidatePrefix;
+    prefix += `${top}/`;
+    current = current
+      .filter((p) => p.startsWith(`${top}/`))
+      .map((p) => p.slice(top.length + 1));
   }
 
-  return currentPrefix;
+  return prefix;
 }
 
 /**
@@ -227,7 +276,7 @@ export async function extractZipToProjectFiles(zipData) {
   const prefix = stripCommonWrapperFolders(entries.map((e) => e.norm));
 
   for (const { raw, norm } of entries) {
-    const relPath = (prefix ? norm.slice(prefix.length) : norm).replace(/^\/+/, '');
+    const relPath = (prefix && norm.startsWith(prefix) ? norm.slice(prefix.length) : norm).replace(/^\/+/, '');
     const fileName = relPath.split('/').pop();
     if (!fileName) continue;
 
@@ -292,6 +341,7 @@ export async function extractRemoteZipToProjectFiles(zipUrl, forceRefresh = fals
 
   const response = await axios.get(zipUrl, {
     responseType: 'arraybuffer',
+    timeout: 30000,
   });
   const filesObj = await extractZipToProjectFiles(response.data);
   extractionCache.set(zipUrl, filesObj);

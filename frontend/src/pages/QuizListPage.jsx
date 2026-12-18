@@ -6,6 +6,7 @@ import StudentNavbar from '../components/StudentNavbar';
 import { useLiveRefresh } from '../utils/liveSync';
 import { clientCache } from '../utils/clientCache';
 import { formatDateTimeDisplay } from '../utils/dateTimeUtils';
+import LoadErrorState from '../components/LoadErrorState';
 
 const QuizListPage = () => {
   const student = useMemo(() => {
@@ -23,6 +24,7 @@ const QuizListPage = () => {
   const [quizzes, setQuizzes] = useState(cached || []);
   const [searchTerm, setSearchTerm] = useState('');
   const [loading, setLoading] = useState(!cached);
+  const [loadError, setLoadError] = useState('');
 
   useEffect(() => {
     if (!student) {
@@ -37,9 +39,16 @@ const QuizListPage = () => {
       try {
         const { data } = await API.get(`/student/quizzes/${student.studentId}`);
         setQuizzes(data);
+        setLoadError('');
         if (cacheKey) clientCache.set(cacheKey, data);
       } catch (error) {
+        if (error?.code === 'SESSION_EXPIRED') return;
         console.error(error);
+        setLoadError(
+          error?.friendlyMessage ||
+            error?.response?.data?.message ||
+            'Unable to load quizzes. Please try again.'
+        );
       } finally {
         if (!silent) setLoading(false);
       }
@@ -51,7 +60,7 @@ const QuizListPage = () => {
     if (student) fetchQuizzes(cacheKey && clientCache.has(cacheKey) ? true : false);
   }, [student, fetchQuizzes, cacheKey]);
 
-  useLiveRefresh(fetchQuizzes, 12000, [
+  useLiveRefresh(fetchQuizzes, 30000, [
     'QUIZ_PUBLISHED',
     'QUIZ_SUBMITTED',
     'QUIZ_RESULT_DELETED',
@@ -97,6 +106,13 @@ const QuizListPage = () => {
               onChange={(e) => setSearchTerm(e.target.value)}
             />
           </div>
+
+          <LoadErrorState
+            message={loadError}
+            onRetry={() => fetchQuizzes(false)}
+            retrying={loading}
+            className="mb-5"
+          />
 
           {loading ? (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
