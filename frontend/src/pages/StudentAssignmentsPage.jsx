@@ -22,7 +22,6 @@ import {
 import { useNavigate } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import StudentNavbar from '../components/StudentNavbar';
-import WebIDE from '../components/WebIDE/WebIDE';
 import { broadcastLiveUpdate, useLiveRefresh } from '../utils/liveSync';
 import { clientCache } from '../utils/clientCache';
 import {
@@ -30,6 +29,8 @@ import {
   extractRemoteZipToProjectFiles,
 } from '../utils/zipAndRepoExtractor';
 import { formatDateTimeDisplay, getDueRelativeLabel } from '../utils/dateTimeUtils';
+
+const WebIDE = React.lazy(() => import('../components/WebIDE/WebIDE'));
 import LoadErrorState from '../components/LoadErrorState';
 
 function ensureHttpsUrl(raw = '') {
@@ -947,14 +948,25 @@ const StudentAssignmentsPage = () => {
           )}
         </div>
         <div className="flex-1 min-h-0">
-          <WebIDE
-            initialProjectData={ideAssignment.extractedFiles || ideAssignment.status?.projectData}
-            onSubmit={handleIdeSubmit}
-            studentId={student.studentId}
-            assignmentId={ideAssignment.assignment._id}
-            projectType={ideAssignment.assignment.projectType}
-            readOnly={ideAssignment.readOnly}
-          />
+<React.Suspense
+  fallback={
+    <div className="flex-1 flex items-center justify-center bg-[var(--bg-primary)]">
+      <div className="flex flex-col items-center gap-3 text-[var(--text-secondary)]">
+        <div className="w-7 h-7 rounded-full border-2 border-[var(--border)] border-t-[var(--accent)] animate-spin" />
+        <span className="text-xs font-medium">Loading Web IDE...</span>
+      </div>
+    </div>
+  }
+>
+  <WebIDE
+    initialProjectData={ideAssignment.extractedFiles || ideAssignment.status?.projectData}
+    onSubmit={handleIdeSubmit}
+    studentId={student.studentId}
+    assignmentId={ideAssignment.assignment._id}
+    projectType={ideAssignment.assignment.projectType}
+    readOnly={ideAssignment.readOnly}
+  />
+</React.Suspense>
         </div>
       </div>
     );

@@ -352,6 +352,15 @@ const submitAssignment = asyncHandler(async (req, res) => {
     throw new Error('Student not found');
   }
 
+  if (
+    String(assignment.createdBy) !== String(student.addedBy) ||
+    (assignment.campus && assignment.campus !== student.campus) ||
+    (assignment.batch && assignment.batch !== student.batch)
+  ) {
+    res.status(403);
+    throw new Error('You are not authorized to submit this assignment');
+  }
+
   const assignmentTotal = Number(assignment.totalMarks) || 100;
 
   let fileUrl = submission?.fileUrl || null;
@@ -472,6 +481,15 @@ const submitIdeAssignment = asyncHandler(async (req, res) => {
   if (!student) {
     res.status(404);
     throw new Error('Student not found');
+  }
+
+  if (
+    String(assignment.createdBy) !== String(student.addedBy) ||
+    (assignment.campus && assignment.campus !== student.campus) ||
+    (assignment.batch && assignment.batch !== student.batch)
+  ) {
+    res.status(403);
+    throw new Error('You are not authorized to submit this assignment');
   }
 
   const assignmentTotal = Number(assignment.totalMarks) || 100;

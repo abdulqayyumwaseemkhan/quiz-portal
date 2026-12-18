@@ -6,6 +6,9 @@ const Campus = require('../models/Campus');
 const Quiz = require('../models/Quiz');
 const Result = require('../models/Result');
 const Assignment = require('../models/Assignment');
+const Lecture = require('../models/Lecture');
+const AttendanceSession = require('../models/AttendanceSession');
+const Question = require('../models/Question');
 const Submission = require('../models/Submission');
 const AttendanceRecord = require('../models/AttendanceRecord');
 const PlatformSetting = require('../models/PlatformSetting');
@@ -996,6 +999,112 @@ const getMasterStudentReport = asyncHandler(async (req, res) => {
   });
 });
 
+// @desc    Compact admin dashboard summary (single request, no sensitive fields)
+// @route   GET /api/admin/dashboard-summary
+const getDashboardSummary = asyncHandler(async (req, res) => {
+  const studentScope = getAdminScope(req, 'addedBy');
+  const contentScope = getAdminScope(req, 'createdBy');
+
+  const [quizzes, studentsLite, campusDocs, studentBatches, totalLectures, totalAttendanceSessions, totalAssignments, ideSetting] =
+    await Promise.all([
+      Quiz.find(contentScope).sort({ createdAt: -1 }).lean(),
+      Student.find(studentScope).select('studentId campus').lean(),
+      Campus.find(studentScope).select('name batches').sort({ name: 1 }).lean(),
+      Student.distinct('batch', studentScope),
+      Lecture.countDocuments(contentScope),
+      AttendanceSession.countDocuments({ ...getAdminScope(req, 'createdBy') }),
+      Assignment.countDocuments(contentScope),
+      PlatformSetting.findOne({ singletonKey: 'default' }).lean(),
+    ]);
+
+  const quizIds = quizzes.map((q) => q._id);
+
+  const [questionCounts, attemptCounts, resultsLite] = quizIds.length
+    ? await Promise.all([
+        Question.aggregate([
+          { $match: { quizId: { $in: quizIds } } },
+          { $group: { _id: '$quizId', count: { $sum: 1 } } },
+        ]),
+        Result.aggregate([
+          { $match: { quizId: { $in: quizIds }, status: { $ne: 'in_progress' } } },
+          { $group: { _id: '$quizId', count: { $sum: 1 } } },
+        ]),
+        Result.find({ quizId: { $in: quizIds }, status: { $ne: 'in_progress' } })
+          .select('studentId campus percentage')
+          .lean(),
+      ])
+    : [[], [], []];
+
+  const qCountMap = new Map(questionCounts.map((i) => [i._id.toString(), i.count]));
+  const aCountMap = new Map(attemptCounts.map((i) => [i._id.toString(), i.count]));
+
+  const enrichedQuizzes = quizzes.map((q) => ({
+    ...q,
+    questionCount: qCountMap.get(q._id.toString()) || 0,
+    attemptCount: aCountMap.get(q._id.toString()) || 0,
+  }));
+
+  const totalAttempts = attemptCounts.reduce((sum, a) => sum + a.count, 0);
+
+  // Campus breakdown computed server-side from lightweight projections
+  const campusStudentMap = new Map();
+  const studentCampusById = new Map();
+  studentsLite.forEach((st) => {
+    const campus = st.campus || 'Unassigned';
+    campusStudentMap.set(campus, (campusStudentMap.get(campus) || 0) + 1);
+    if (st.studentId) studentCampusById.set(String(st.studentId).toLowerCase(), campus);
+  });
+
+  const campusScoreAcc = new Map();
+  resultsLite.forEach((r) => {
+    const campus =
+      r.campus ||
+      studentCampusById.get(String(r.studentId || '').toLowerCase()) ||
+      'Unassigned';
+    const acc = campusScoreAcc.get(campus) || { sum: 0, count: 0 };
+    acc.sum += Number(r.percentage || 0);
+    acc.count += 1;
+    campusScoreAcc.set(campus, acc);
+  });
+
+  const campusBreakdown = [...campusStudentMap.entries()].map(([campus, students]) => {
+    const acc = campusScoreAcc.get(campus);
+    return {
+      campus,
+      students,
+      avgScore: acc && acc.count ? Number((acc.sum / acc.count).toFixed(1)) : 0,
+    };
+  });
+
+  const explicitCampuses = campusDocs.map((c) => c.name);
+  const studentCampuses = studentsLite.map((s) => s.campus);
+  const explicitBatches = campusDocs.flatMap((c) => c.batches || []);
+  const allCampuses = [...new Set([...explicitCampuses, ...studentCampuses])].filter(Boolean).sort();
+  const allBatches = [...new Set([...explicitBatches, ...(studentBatches || [])])].filter(Boolean).sort();
+
+  res.json({
+    quizzes: enrichedQuizzes,
+    stats: {
+      totalQuizzes: quizzes.length,
+      totalAttempts,
+      totalStudents: studentsLite.length,
+      totalLectures,
+      totalAttendanceSessions,
+      totalAssignments,
+    },
+    campusBreakdown,
+    meta: { campuses: allCampuses, batches: allBatches },
+    ideSettings: {
+      enableHtmlPracticeIde: ideSetting?.enableHtmlPracticeIde !== false,
+      enableReactPracticeIde: ideSetting?.enableReactPracticeIde !== false,
+      enableNodePracticeIde: Boolean(ideSetting?.enableNodePracticeIde),
+      enablePythonPracticeIde: Boolean(ideSetting?.enablePythonPracticeIde),
+      enableMernPracticeIde: Boolean(ideSetting?.enableMernPracticeIde),
+      defaultPracticeStack: ideSetting?.defaultPracticeStack || 'vanilla',
+    },
+  });
+});
+
 // @desc    Get all teachers/admins (Super Admin only)
 // @route   GET /api/admin/teachers
 const getTeachers = asyncHandler(async (req, res) => {
@@ -1257,6 +1366,7 @@ module.exports = {
   getCampuses,
   deleteCampus,
   getMasterStudentReport,
+  getDashboardSummary,
   getTeachers,
   addTeacher,
   updateTeacher,

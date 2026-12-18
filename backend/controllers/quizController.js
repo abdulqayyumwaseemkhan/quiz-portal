@@ -98,7 +98,8 @@ const getQuizzes = asyncHandler(async (req, res) => {
 });
 
 const getQuizById = asyncHandler(async (req, res) => {
-  const quiz = await Quiz.findById(req.params.id).lean();
+  const scope = getAdminScope(req, 'createdBy');
+  const quiz = await Quiz.findOne({ _id: req.params.id, ...scope }).lean();
   if (quiz) {
     res.json(quiz);
   } else {
@@ -329,6 +330,12 @@ const bulkAddQuestions = asyncHandler(async (req, res) => {
 });
 
 const getQuestionsByQuiz = asyncHandler(async (req, res) => {
+  const scope = getAdminScope(req, 'createdBy');
+  const quiz = await Quiz.findOne({ _id: req.params.quizId, ...scope }).select('_id').lean();
+  if (!quiz) {
+    res.status(404);
+    throw new Error('Quiz not found');
+  }
   const questions = await Question.find({ quizId: req.params.quizId }).sort({ createdAt: 1 }).lean();
   res.json(questions);
 });
@@ -368,6 +375,13 @@ const deleteQuestion = asyncHandler(async (req, res) => {
   if (!question) {
     res.status(404);
     throw new Error('Question not found');
+  }
+
+  const scope = getAdminScope(req, 'createdBy');
+  const quiz = await Quiz.findOne({ _id: question.quizId, ...scope }).select('_id').lean();
+  if (!quiz) {
+    res.status(403);
+    throw new Error('Not authorized to delete this question');
   }
 
   const quizId = question.quizId;

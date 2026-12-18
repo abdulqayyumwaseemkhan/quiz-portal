@@ -5,99 +5,101 @@
 @layer base {
   :root,
   [data-theme="light"] {
-    /* Primary Brand Palette */
-    --brand-blue: #2563EB;
-    --brand-hover: #1D4ED8;
-    --brand-light: #EFF6FF;
-    --brand-cyan: #0891B2;
+    /* Brand – clean indigo */
+    --brand-blue: #4F46E5;
+    --brand-hover: #4338CA;
+    --brand-light: #EEF2FF;
+    --brand-cyan: #0EA5E9;
     --brand-slate: #0F172A;
 
-    /* Light Theme Surfaces & Text */
-    --bg-primary: #F3F6FB;
+    /* Light theme surfaces & text */
+    --bg-primary: #F5F6FA;
     --bg-surface: #FFFFFF;
     --bg-sidebar: #FFFFFF;
-    --bg-header: rgba(255, 255, 255, 0.94);
+    --bg-header: rgba(255, 255, 255, 0.92);
     --bg-input: #F8FAFC;
-    --bg-muted: #EEF2F7;
-    --bg-hover: #F1F5F9;
+    --bg-muted: #EEF1F7;
+    --bg-hover: #F3F5FA;
     --text-primary: #0F172A;
     --text-secondary: #475569;
     --text-muted: #64748B;
-    --border: #E2E8F0;
+    --border: #E3E8F0;
 
-    /* Light Theme Status Colors */
+    /* Status colors */
     --status-success: #15803D;
     --status-success-bg: rgba(22, 163, 74, 0.10);
-    --status-success-border: rgba(22, 163, 74, 0.26);
+    --status-success-border: rgba(22, 163, 74, 0.24);
     --status-warning: #B45309;
     --status-warning-bg: rgba(217, 119, 6, 0.12);
-    --status-warning-border: rgba(217, 119, 6, 0.28);
+    --status-warning-border: rgba(217, 119, 6, 0.26);
     --status-danger: #B91C1C;
     --status-danger-bg: rgba(220, 38, 38, 0.10);
-    --status-danger-border: rgba(220, 38, 38, 0.26);
+    --status-danger-border: rgba(220, 38, 38, 0.24);
     --status-info: #0369A1;
     --status-info-bg: rgba(2, 132, 199, 0.10);
-    --status-info-border: rgba(2, 132, 199, 0.26);
+    --status-info-border: rgba(2, 132, 199, 0.24);
 
-    /* Compatibility & Accent Tokens */
-    --accent: #2563EB;
-    --accent-hover: #1D4ED8;
-    --accent-subtle: #EFF6FF;
-    --accent-glow: rgba(37, 99, 235, 0.18);
+    /* Accent & elevation */
+    --accent: #4F46E5;
+    --accent-hover: #4338CA;
+    --accent-subtle: #EEF2FF;
+    --accent-glow: rgba(79, 70, 229, 0.16);
+    --btn-primary-text: #FFFFFF;
     --card-shadow: 0 1px 2px rgba(15, 23, 42, 0.04), 0 1px 3px rgba(15, 23, 42, 0.04);
-    --card-shadow-hover: 0 6px 18px -6px rgba(15, 23, 42, 0.12), 0 2px 6px -2px rgba(15, 23, 42, 0.06);
+    --card-shadow-hover: 0 8px 22px -10px rgba(15, 23, 42, 0.18), 0 2px 6px -2px rgba(15, 23, 42, 0.06);
 
     --sidebar-text: #E6EBF1;
     --sidebar-muted: #B6C4D4;
     --sidebar-border: #34495E;
     --sidebar-hover: rgba(160, 181, 200, 0.14);
 
-    font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+    font-family: 'Plus Jakarta Sans', system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
     color-scheme: light;
   }
 
   [data-theme="dark"] {
-    /* Primary Brand Palette */
-    --brand-blue: #2563EB;
-    --brand-hover: #3B82F6;
-    --brand-light: #1E293B;
+    /* Brand – indigo tuned for dark surfaces */
+    --brand-blue: #6366F1;
+    --brand-hover: #818CF8;
+    --brand-light: #1E1B4B;
     --brand-cyan: #22D3EE;
     --brand-slate: #0F172A;
 
-    /* Dark Theme Surfaces & Text */
-    --bg-primary: #0A0F1A;
-    --bg-surface: #111827;
+    /* Dark theme surfaces & text */
+    --bg-primary: #0B1020;
+    --bg-surface: #131B2E;
     --bg-sidebar: #0D1424;
-    --bg-header: rgba(17, 24, 39, 0.94);
-    --bg-input: #0F172A;
-    --bg-muted: #1B2537;
-    --bg-hover: #1F2B3E;
-    --text-primary: #F8FAFC;
-    --text-secondary: #CBD5E1;
-    --text-muted: #94A3B8;
-    --border: #243247;
+    --bg-header: rgba(19, 27, 46, 0.92);
+    --bg-input: #101828;
+    --bg-muted: #1C263C;
+    --bg-hover: #222E47;
+    --text-primary: #F1F5F9;
+    --text-secondary: #B8C4D6;
+    --text-muted: #8492A8;
+    --border: #26324A;
 
-    /* Dark Theme Status Colors */
+    /* Status colors */
     --status-success: #4ADE80;
     --status-success-bg: rgba(74, 222, 128, 0.12);
-    --status-success-border: rgba(74, 222, 128, 0.28);
+    --status-success-border: rgba(74, 222, 128, 0.26);
     --status-warning: #FBBF24;
     --status-warning-bg: rgba(251, 191, 36, 0.12);
-    --status-warning-border: rgba(251, 191, 36, 0.28);
+    --status-warning-border: rgba(251, 191, 36, 0.26);
     --status-danger: #F87171;
     --status-danger-bg: rgba(248, 113, 113, 0.12);
-    --status-danger-border: rgba(248, 113, 113, 0.28);
+    --status-danger-border: rgba(248, 113, 113, 0.26);
     --status-info: #38BDF8;
     --status-info-bg: rgba(56, 189, 248, 0.12);
-    --status-info-border: rgba(56, 189, 248, 0.28);
+    --status-info-border: rgba(56, 189, 248, 0.26);
 
-    /* Compatibility & Accent Tokens */
-    --accent: #60A5FA;
-    --accent-hover: #93C5FD;
-    --accent-subtle: rgba(96, 165, 250, 0.14);
-    --accent-glow: rgba(96, 165, 250, 0.30);
-    --card-shadow: 0 1px 2px rgba(0, 0, 0, 0.35), 0 1px 3px rgba(0, 0, 0, 0.25);
-    --card-shadow-hover: 0 8px 24px -8px rgba(0, 0, 0, 0.65), 0 2px 8px -2px rgba(0, 0, 0, 0.35);
+    /* Accent & elevation */
+    --accent: #6366F1;
+    --accent-hover: #818CF8;
+    --accent-subtle: rgba(99, 102, 241, 0.16);
+    --accent-glow: rgba(99, 102, 241, 0.28);
+    --btn-primary-text: #FFFFFF;
+    --card-shadow: 0 1px 2px rgba(0, 0, 0, 0.35), 0 2px 8px rgba(0, 0, 0, 0.18);
+    --card-shadow-hover: 0 10px 26px -12px rgba(0, 0, 0, 0.65), 0 2px 8px -2px rgba(0, 0, 0, 0.30);
 
     --sidebar-text: #E6EBF1;
     --sidebar-muted: #A4AFBC;
@@ -115,7 +117,7 @@
   body {
     background-color: var(--bg-primary);
     color: var(--text-primary);
-    font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+    font-family: 'Plus Jakarta Sans', system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
     min-height: 100vh;
     margin: 0;
     display: block;
@@ -123,6 +125,7 @@
     letter-spacing: -0.011em;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
     transition: background-color 0.18s ease, color 0.18s ease;
   }
 
@@ -396,33 +399,33 @@
      high readability, zero neon/oversaturated colors, comfortable for study.
      ========================================================================== */
   .student-portal {
-    --bg-primary: #F2F5F9;
+    --bg-primary: #F4F6FB;
     --bg-surface: #FFFFFF;
-    --bg-sidebar: #223548;
+    --bg-sidebar: #1E293B;
     --bg-header: rgba(255, 255, 255, 0.94);
     --bg-input: #F8FAFC;
-    --bg-muted: #EDF2F7;
-    --bg-hover: #E8EEF5;
+    --bg-muted: #EEF2F8;
+    --bg-hover: #F1F5FA;
 
-    --brand-blue: #3E6187;
-    --brand-hover: #2F4E6F;
-    --brand-secondary: #7E97B2;
-    --brand-accent: #A0B5C8;
+    --brand-blue: #4F46E5;
+    --brand-hover: #4338CA;
+    --brand-secondary: #6366F1;
+    --brand-accent: #A5B4FC;
 
-    --text-primary: #1E2A3A;
-    --text-secondary: #5A6B7E;
-    --text-muted: #7A899B;
-    --border: #DDE5EE;
+    --text-primary: #111827;
+    --text-secondary: #4B5563;
+    --text-muted: #6B7280;
+    --border: #E2E8F0;
 
-    /* Sidebar dedicated academic slate contrast tokens */
-    --sidebar-text: #EDF2F7;
-    --sidebar-muted: #B7C5D4;
-    --sidebar-border: #2F455C;
-    --sidebar-hover: rgba(160, 181, 200, 0.14);
-    --sidebar-active-bg: #3E6187;
+    /* Sidebar slate tokens */
+    --sidebar-text: #F1F5F9;
+    --sidebar-muted: #A7B4C8;
+    --sidebar-border: #334155;
+    --sidebar-hover: rgba(148, 163, 184, 0.14);
+    --sidebar-active-bg: #4F46E5;
     --sidebar-active-text: #FFFFFF;
 
-    /* Muted Academic Semantic Colors (Light) */
+    /* Semantic colors (light) */
     --status-success: #2E7055;
     --status-success-bg: rgba(46, 112, 85, 0.10);
     --status-success-border: rgba(46, 112, 85, 0.24);
@@ -432,17 +435,17 @@
     --status-danger: #9E3F3D;
     --status-danger-bg: rgba(158, 63, 61, 0.10);
     --status-danger-border: rgba(158, 63, 61, 0.24);
-    --status-info: #3E6187;
-    --status-info-bg: rgba(62, 97, 135, 0.11);
-    --status-info-border: rgba(62, 97, 135, 0.25);
+    --status-info: #3E5FA8;
+    --status-info-bg: rgba(62, 95, 168, 0.10);
+    --status-info-border: rgba(62, 95, 168, 0.24);
 
-    --accent: #3E6187;
-    --accent-hover: #2F4E6F;
-    --accent-subtle: rgba(126, 151, 178, 0.18);
-    --accent-glow: rgba(62, 97, 135, 0.16);
+    --accent: #4F46E5;
+    --accent-hover: #4338CA;
+    --accent-subtle: rgba(79, 70, 229, 0.10);
+    --accent-glow: rgba(79, 70, 229, 0.16);
     --btn-primary-text: #FFFFFF;
-    --card-shadow: 0 1px 2px rgba(30, 42, 58, 0.05), 0 1px 3px rgba(30, 42, 58, 0.04);
-    --card-shadow-hover: 0 6px 16px -6px rgba(30, 42, 58, 0.14);
+    --card-shadow: 0 1px 2px rgba(15, 23, 42, 0.04), 0 1px 3px rgba(15, 23, 42, 0.04);
+    --card-shadow-hover: 0 8px 20px -10px rgba(15, 23, 42, 0.16);
 
     background-color: var(--bg-primary);
     color: var(--text-primary);
@@ -450,32 +453,32 @@
   }
 
   [data-theme="dark"] .student-portal {
-    --bg-primary: #141B24;
-    --bg-surface: #1C2530;
-    --bg-sidebar: #101821;
-    --bg-header: rgba(28, 37, 48, 0.94);
-    --bg-input: #212C39;
-    --bg-muted: #18212B;
-    --bg-hover: #263241;
+    --bg-primary: #0E1420;
+    --bg-surface: #171F2E;
+    --bg-sidebar: #0A101A;
+    --bg-header: rgba(23, 31, 46, 0.94);
+    --bg-input: #1B2434;
+    --bg-muted: #121A27;
+    --bg-hover: #1F2A3C;
 
-    --brand-blue: #7E9DBF;
-    --brand-hover: #95B2D1;
-    --brand-secondary: #71869E;
-    --brand-accent: #A0B5C8;
+    --brand-blue: #8B9CF8;
+    --brand-hover: #A5B4FC;
+    --brand-secondary: #6F7BB8;
+    --brand-accent: #A5B4FC;
 
-    --text-primary: #EAF0F6;
-    --text-secondary: #B0BDCC;
-    --text-muted: #93A2B4;
-    --border: #2E3B4A;
+    --text-primary: #EDF2F8;
+    --text-secondary: #B4C0D0;
+    --text-muted: #8C9AAF;
+    --border: #293548;
 
     --sidebar-text: #EDF2F7;
     --sidebar-muted: #A4B2C1;
-    --sidebar-border: #24313F;
-    --sidebar-hover: rgba(160, 181, 200, 0.10);
-    --sidebar-active-bg: #1C2530;
-    --sidebar-active-text: #EAF0F6;
+    --sidebar-border: #1F2A3A;
+    --sidebar-hover: rgba(148, 163, 184, 0.10);
+    --sidebar-active-bg: #1E293B;
+    --sidebar-active-text: #EDF2F7;
 
-    /* Muted Academic Semantic Colors (Dark) */
+    /* Semantic colors (dark) */
     --status-success: #7BC0A1;
     --status-success-bg: rgba(123, 192, 161, 0.14);
     --status-success-border: rgba(123, 192, 161, 0.28);
@@ -485,17 +488,17 @@
     --status-danger: #D48A88;
     --status-danger-bg: rgba(212, 138, 136, 0.14);
     --status-danger-border: rgba(212, 138, 136, 0.28);
-    --status-info: #8AA9C9;
-    --status-info-bg: rgba(138, 169, 201, 0.15);
-    --status-info-border: rgba(138, 169, 201, 0.30);
+    --status-info: #8B9CF8;
+    --status-info-bg: rgba(139, 156, 248, 0.14);
+    --status-info-border: rgba(139, 156, 248, 0.28);
 
-    --accent: #8AA9C9;
-    --accent-hover: #A6C1DB;
-    --accent-subtle: rgba(138, 169, 201, 0.16);
-    --accent-glow: rgba(138, 169, 201, 0.22);
-    --btn-primary-text: #0F171F;
-    --card-shadow: 0 1px 2px rgba(0, 0, 0, 0.22), 0 2px 6px rgba(0, 0, 0, 0.14);
-    --card-shadow-hover: 0 8px 20px -8px rgba(0, 0, 0, 0.50);
+    --accent: #8B9CF8;
+    --accent-hover: #A5B4FC;
+    --accent-subtle: rgba(139, 156, 248, 0.14);
+    --accent-glow: rgba(139, 156, 248, 0.22);
+    --btn-primary-text: #0B1020;
+    --card-shadow: 0 1px 2px rgba(0, 0, 0, 0.28), 0 2px 8px rgba(0, 0, 0, 0.16);
+    --card-shadow-hover: 0 10px 24px -12px rgba(0, 0, 0, 0.55);
   }
 
   /* Crisp academic surfaces & controls inside Student Portal */

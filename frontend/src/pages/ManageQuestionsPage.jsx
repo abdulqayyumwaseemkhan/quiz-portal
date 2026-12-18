@@ -68,6 +68,49 @@ function resolveCorrectAnswerText(rawCorrect, options) {
   return exactOrCaseMatch || '';
 }
 
+const DEFAULT_CODE_STARTERS = {
+  html_css: `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>My Page</title>
+  <style>
+    body {
+      font-family: system-ui, sans-serif;
+      padding: 24px;
+    }
+  </style>
+</head>
+<body>
+  <!-- Write your HTML here -->
+  <h1>Hello World</h1>
+</body>
+</html>`,
+  react: `function App() {
+  const [count, setCount] = React.useState(0);
+
+  return (
+    <div className="p-6">
+      <h1 className="text-xl font-bold mb-3">Hello React</h1>
+      <button
+        className="px-4 py-2 rounded bg-indigo-600 text-white"
+        onClick={() => setCount(count + 1)}
+      >
+        Count: {count}
+      </button>
+    </div>
+  );
+}`,
+  javascript: `// Write your JavaScript solution below
+function solution() {
+  // Example
+  console.log("Hello, World!");
+}
+
+solution();`,
+};
+
 const ManageQuestionsPage = () => {
   const { quizId } = useParams();
   const navigate = useNavigate();
@@ -430,9 +473,23 @@ const ManageQuestionsPage = () => {
                     </select>
                   </div>
                   <div className="sm:col-span-3">
-                    <label className="block text-xs font-semibold uppercase mb-1">
-                      Starter Code / Boilerplate (Optional)
-                    </label>
+                    <div className="flex items-center justify-between gap-2 mb-1">
+                      <label className="block text-xs font-semibold uppercase">
+                        Starter Code / Boilerplate (Optional)
+                      </label>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setNewQuestion({
+                            ...newQuestion,
+                            starterCode: DEFAULT_CODE_STARTERS[newQuestion.codeLanguage] || '',
+                          })
+                        }
+                        className="text-[11px] font-semibold text-[var(--accent)] hover:underline"
+                      >
+                        Insert Default Template
+                      </button>
+                    </div>
                     <textarea
                       placeholder="// Starter template for students to build upon...&#10;function solution() {&#10;&#10;}"
                       className="input-field font-mono text-xs min-h-[110px]"
@@ -481,7 +538,7 @@ const ManageQuestionsPage = () => {
               </div>
             ) : newQuestion.type === 'code' ? (
               <div className="p-3.5 rounded-xl bg-blue-500/10 border border-blue-500/20 text-xs text-blue-700 dark:text-blue-300">
-                <strong>Live Code Evaluation:</strong> Students will write their code in an integrated IDE with a Live Preview panel during the quiz. You will inspect their code and live preview in the Grading Studio.
+                <strong>Live Code Evaluation:</strong> Students will get an embedded VS Code-style editor (Monaco) with HTML/JSX tag auto-close, ES7+ snippets, Ctrl+Space suggestions and a Live Preview panel during the quiz. You can inspect their code and live result in the Grading Studio.
               </div>
             ) : (
               <div>
@@ -711,9 +768,24 @@ const ManageQuestionsPage = () => {
                     </select>
                   </div>
                   <div>
-                    <label className="block text-xs font-semibold uppercase mb-1">
-                      Starter Code / Boilerplate (Optional)
-                    </label>
+                    <div className="flex items-center justify-between gap-2 mb-1">
+                      <label className="block text-xs font-semibold uppercase">
+                        Starter Code / Boilerplate (Optional)
+                      </label>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setEditingQuestion({
+                            ...editingQuestion,
+                            starterCode:
+                              DEFAULT_CODE_STARTERS[editingQuestion.codeLanguage || 'html_css'] || '',
+                          })
+                        }
+                        className="text-[11px] font-semibold text-[var(--accent)] hover:underline"
+                      >
+                        Insert Default Template
+                      </button>
+                    </div>
                     <textarea
                       className="input-field font-mono text-xs min-h-[110px]"
                       value={editingQuestion.starterCode || ''}

@@ -2,11 +2,12 @@ import React, { useState, useMemo, useEffect, useCallback, useRef } from 'react'
 import { useNavigate, useSearchParams, Link } from 'react-router-dom';
 import { Code2, RotateCcw, Layers, Server, ArrowLeft, Lock, Terminal, Database } from 'lucide-react';
 import StudentNavbar from '../components/StudentNavbar';
-import WebIDE from '../components/WebIDE/WebIDE';
 import API from '../api';
 import { clientCache } from '../utils/clientCache';
 import { useLiveRefresh } from '../utils/liveSync';
 import toast from 'react-hot-toast';
+
+const WebIDE = React.lazy(() => import('../components/WebIDE/WebIDE'));
 
 function normalizeIdeSettings(raw = {}) {
   const validStacks = ['vanilla', 'react', 'node', 'python', 'mern'];
@@ -308,12 +309,23 @@ const StudentPracticeIdePage = () => {
       {/* Main IDE Workspace */}
       <div className="flex-1 min-h-0">
         {anyStackAvailable ? (
-          <WebIDE
-            key={`${projectType}_${resetKey}`}
-            studentId={workspaceOwnerId}
-            assignmentId={`practice_${projectType}`}
-            projectType={projectType}
-          />
+          <React.Suspense
+            fallback={
+              <div className="h-full flex items-center justify-center bg-[var(--bg-primary)]">
+                <div className="flex flex-col items-center gap-3 text-[var(--text-secondary)]">
+                  <div className="w-7 h-7 rounded-full border-2 border-[var(--border)] border-t-[var(--accent)] animate-spin" />
+                  <span className="text-xs font-medium">Loading Web IDE...</span>
+                </div>
+              </div>
+            }
+          >
+            <WebIDE
+              key={`${projectType}_${resetKey}`}
+              studentId={workspaceOwnerId}
+              assignmentId={`practice_${projectType}`}
+              projectType={projectType}
+            />
+          </React.Suspense>
         ) : (
           <div className="h-full flex items-center justify-center p-6 bg-[var(--bg-primary)]">
             <div className="card max-w-md w-full p-6 text-center space-y-3">

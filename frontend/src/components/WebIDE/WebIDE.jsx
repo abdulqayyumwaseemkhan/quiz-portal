@@ -1500,7 +1500,7 @@ export default function WebIDE({
       />
       <button
         type="submit"
-        className="p-1 rounded bg-[var(--accent)] text-white shrink-0"
+        className="p-1 rounded bg-[var(--accent)] text-[var(--btn-primary-text)] shrink-0"
         title="Create"
       >
         <Check size={12} />
@@ -2201,6 +2201,8 @@ export default function WebIDE({
                   readOnly: Boolean(readOnly || currentFileObj?.readOnly),
                   minimap: { enabled: false },
                   fontSize: 13,
+                  fontFamily: "'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace",
+                  fontLigatures: true,
                   wordWrap: 'on',
                   padding: { top: 12, bottom: 16 },
                   autoClosingBrackets: 'always',

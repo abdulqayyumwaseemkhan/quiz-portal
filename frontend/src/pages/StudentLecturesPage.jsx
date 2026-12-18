@@ -221,7 +221,7 @@ const StudentLecturesPage = () => {
                     onClick={() => setPlayerReady(true)}
                     className="w-full h-full flex flex-col items-center justify-center text-white gap-3 cursor-pointer"
                   >
-                    <div className="w-14 h-14 rounded-md bg-[#526F91] flex items-center justify-center">
+                    <div className="w-14 h-14 rounded-md bg-[var(--brand-blue)] flex items-center justify-center text-[var(--btn-primary-text)]">
                       <Play size={24} />
                     </div>
                     <span className="text-sm font-semibold">Click to Load Video Player</span>

@@ -111,7 +111,7 @@ const StudentLoginPage = () => {
       <header className="h-14 bg-[var(--bg-sidebar)] text-[var(--sidebar-text)] border-b border-[var(--sidebar-border)] px-4 sm:px-8 flex items-center justify-between">
         <div className="max-w-6xl w-full mx-auto flex items-center justify-between">
           <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded bg-[#526F91] flex items-center justify-center text-white">
+            <div className="w-8 h-8 rounded bg-[var(--brand-blue)] flex items-center justify-center text-[var(--btn-primary-text)]">
               <GraduationCap size={18} />
             </div>
             <div>

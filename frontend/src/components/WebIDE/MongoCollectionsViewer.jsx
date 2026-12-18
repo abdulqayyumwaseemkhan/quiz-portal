@@ -108,7 +108,7 @@ export default function MongoCollectionsViewer({
                   onClick={() => setSelectedCol(col)}
                   className={`px-2.5 py-1 rounded text-xs font-mono transition-colors flex items-center gap-1.5 cursor-pointer whitespace-nowrap ${
                     isSelected
-                      ? 'bg-[var(--accent)] text-white font-semibold'
+                      ? 'bg-[var(--accent)] text-[var(--btn-primary-text)] font-semibold'
                       : 'bg-[var(--bg-muted)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] border border-[var(--border)]'
                   }`}
                 >

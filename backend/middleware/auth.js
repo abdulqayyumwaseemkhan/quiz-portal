@@ -10,13 +10,20 @@ const protectAdmin = asyncHandler(async (req, res, next) => {
     try {
       token = req.headers.authorization.split(' ')[1];
       const decoded = jwt.verify(token, process.env.JWT_SECRET);
+
+      // Student tokens must never be usable on admin endpoints
+      if (decoded.role === 'student') {
+        res.status(401);
+        throw new Error('Not authorized, admin token required');
+      }
+
       req.admin = await Admin.findById(decoded.id).select('-password').lean();
-      
+
       if (!req.admin) {
         res.status(401);
         throw new Error('Not authorized, admin not found');
       }
-      
+
       return next();
     } catch (error) {
       res.status(401);
@@ -31,50 +38,53 @@ const protectAdmin = asyncHandler(async (req, res, next) => {
 });
 
 const protectStudent = asyncHandler(async (req, res, next) => {
-  if (req.headers.authorization && req.headers.authorization.startsWith('Bearer')) {
-    try {
-      const token = req.headers.authorization.split(' ')[1];
-      const decoded = jwt.verify(token, process.env.JWT_SECRET);
-      if (decoded.role === 'student' && decoded.id) {
-        const student = await Student.findById(decoded.id).select('-passwordHash').lean();
-        if (!student) {
-          res.status(401);
-          throw new Error('Not authorized, student not found');
-        }
-        if (student.isActive === false) {
-          res.status(403);
-          throw new Error('Your student account has been deactivated.');
-        }
-        req.student = student;
-        return next();
-      }
-    } catch (error) {
-      if (error.message === 'Your student account has been deactivated.') {
-        throw error;
-      }
-      res.status(401);
-      throw new Error('Not authorized, invalid student token');
-    }
+  if (!req.headers.authorization || !req.headers.authorization.startsWith('Bearer')) {
+    res.status(401);
+    throw new Error('Not authorized, student authentication required');
   }
 
-  // Fallback for legacy endpoints using studentId param or body
-  const fallbackStudentId = req.params?.studentId || req.body?.studentId;
-  if (fallbackStudentId) {
-    const student = await Student.findOne({ studentId: fallbackStudentId }).select('-passwordHash').lean();
-    if (!student) {
-      res.status(404);
-      throw new Error('Student not found');
-    }
-    if (student.isActive === false) {
+  let decoded;
+  try {
+    const token = req.headers.authorization.split(' ')[1];
+    decoded = jwt.verify(token, process.env.JWT_SECRET);
+  } catch (error) {
+    res.status(401);
+    throw new Error('Not authorized, invalid student token');
+  }
+
+  if (decoded.role !== 'student' || !decoded.id) {
+    res.status(401);
+    throw new Error('Not authorized, invalid student token');
+  }
+
+  const student = await Student.findById(decoded.id).select('-passwordHash').lean();
+  if (!student) {
+    res.status(401);
+    throw new Error('Not authorized, student not found');
+  }
+  if (student.isActive === false) {
+    res.status(403);
+    throw new Error('Your student account has been deactivated.');
+  }
+
+  // Strict ownership: a logged-in student can only access their own routes/data
+  const requestedParamId = req.params?.studentId;
+  const requestedBodyId = req.body?.studentId;
+  const ownId = String(student.studentId || '').trim().toLowerCase();
+
+  if (requestedParamId !== undefined && String(requestedParamId).trim().toLowerCase() !== ownId) {
+    res.status(403);
+    throw new Error('Not authorized to access another student\'s data');
+  }
+  if (requestedBodyId !== undefined && requestedBodyId !== null && requestedBodyId !== '') {
+    if (String(requestedBodyId).trim().toLowerCase() !== ownId) {
       res.status(403);
-      throw new Error('Your student account has been deactivated.');
+      throw new Error('Not authorized to access another student\'s data');
     }
-    req.student = student;
-    return next();
   }
 
-  res.status(401);
-  throw new Error('Not authorized, student authentication required');
+  req.student = student;
+  return next();
 });
 
 /**

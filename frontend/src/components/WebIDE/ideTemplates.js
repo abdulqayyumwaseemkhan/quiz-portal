@@ -236,7 +236,7 @@ export const REACT_VITE_PRACTICE_FILES = {
       proTip: 'You can upload images directly into your workspace using the Upload Image icon in the Explorer toolbar.',
     },
     content: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="64" height="64">
-  <rect width="32" height="32" rx="6" fill="#526F91" />
+  <rect width="32" height="32" rx="6" fill="#4F46E5" />
   <path d="M10 16l4 4 8-8" stroke="#FFFFFF" stroke-width="3" fill="none" stroke-linecap="round" />
 </svg>`,
   },

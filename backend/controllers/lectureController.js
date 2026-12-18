@@ -218,10 +218,14 @@ const toggleLectureWatched = asyncHandler(async (req, res) => {
     throw new Error('Student ID is required');
   }
 
-  const lecture = await Lecture.findById(id).select('watchedBy').lean();
+  const lecture = await Lecture.findById(id).select('watchedBy createdBy').lean();
   if (!lecture) {
     res.status(404);
     throw new Error('Lecture not found');
+  }
+  if (lecture.createdBy && String(lecture.createdBy) !== String(req.student?.addedBy)) {
+    res.status(403);
+    throw new Error('Not authorized to update this lecture');
   }
 
   const alreadyWatched = Array.isArray(lecture.watchedBy) && lecture.watchedBy.includes(studentId);

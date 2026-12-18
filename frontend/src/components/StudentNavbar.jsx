@@ -200,7 +200,7 @@ const StudentNavbar = ({ student, compact = false }) => {
               <Menu size={18} />
             </button>
             <Link to="/dashboard" className="flex items-center gap-2">
-              <div className="w-7 h-7 rounded bg-[#526F91] flex items-center justify-center text-white">
+              <div className="w-7 h-7 rounded bg-[var(--brand-blue)] flex items-center justify-center text-[var(--btn-primary-text)]">
                 <GraduationCap size={16} />
               </div>
               <span className="text-sm font-semibold tracking-tight text-white">
@@ -242,7 +242,7 @@ const StudentNavbar = ({ student, compact = false }) => {
                 <Menu size={20} />
               </button>
               <Link to="/dashboard" className="flex items-center gap-2">
-                <div className="w-7 h-7 rounded bg-[#526F91] flex items-center justify-center text-white">
+                <div className="w-7 h-7 rounded bg-[var(--brand-blue)] flex items-center justify-center text-[var(--btn-primary-text)]">
                   <GraduationCap size={16} />
                 </div>
                 <span className="text-sm font-semibold tracking-tight text-white">
@@ -347,7 +347,7 @@ const StudentNavbar = ({ student, compact = false }) => {
             onClick={() => setIsOpen(false)}
             className="flex items-center gap-2.5"
           >
-            <div className="w-8 h-8 rounded bg-[#526F91] flex items-center justify-center text-white shrink-0">
+            <div className="w-8 h-8 rounded bg-[var(--brand-blue)] flex items-center justify-center text-[var(--btn-primary-text)] shrink-0">
               <GraduationCap size={18} />
             </div>
             <div>

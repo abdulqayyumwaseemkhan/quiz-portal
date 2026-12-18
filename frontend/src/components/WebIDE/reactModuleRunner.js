@@ -13,7 +13,7 @@ function svgToDataUri(svgContent = '') {
   return `data:image/svg+xml;utf8,${encodeURIComponent(trimmed)}`;
 }
 
-const DEFAULT_VITE_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" rx="6" fill="#526F91"/><path d="M10 16l4 4 8-8" stroke="#fff" stroke-width="3" fill="none" stroke-linecap="round"/></svg>`;
+const DEFAULT_VITE_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" rx="6" fill="#4F46E5"/><path d="M10 16l4 4 8-8" stroke="#fff" stroke-width="3" fill="none" stroke-linecap="round"/></svg>`;
 
 export function buildReactPreviewHtml(files = {}, options = {}) {
   const virtualFiles = {};

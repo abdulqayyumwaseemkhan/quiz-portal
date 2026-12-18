@@ -38,7 +38,6 @@ import {
 } from 'lucide-react';
 import { Link, useParams } from 'react-router-dom';
 import toast from 'react-hot-toast';
-import WebIDE from '../components/WebIDE/WebIDE';
 import { broadcastLiveUpdate, useLiveRefresh } from '../utils/liveSync';
 import {
   extractRemoteZipToProjectFiles,
@@ -47,6 +46,8 @@ import {
   getCachedExtraction,
   setCachedExtraction,
 } from '../utils/zipAndRepoExtractor';
+
+const WebIDE = React.lazy(() => import('../components/WebIDE/WebIDE'));
 import { formatDateTimeDisplay } from '../utils/dateTimeUtils';
 
 const formatBytes = (bytes, decimals = 1) => {
@@ -781,12 +782,23 @@ const AssignmentSubmissionsPage = () => {
                   </div>
                 )}
                 <div className="flex-1 min-h-0">
-                  <WebIDE
-                    key={inspectingSub._id + (extractedProjectData ? '_extracted' : '')}
-                    initialProjectData={extractedProjectData || inspectingSub.projectData}
-                    projectType={inspectingSub.assignmentProjectType || 'vanilla'}
-                    readOnly={true}
-                  />
+                  <React.Suspense
+                    fallback={
+                      <div className="flex-1 flex items-center justify-center bg-[var(--bg-primary)]">
+                        <div className="flex flex-col items-center gap-3 text-[var(--text-secondary)]">
+                          <div className="w-7 h-7 rounded-full border-2 border-[var(--border)] border-t-[var(--accent)] animate-spin" />
+                          <span className="text-xs font-medium">Loading Web IDE...</span>
+                        </div>
+                      </div>
+                    }
+                  >
+                    <WebIDE
+                      key={inspectingSub._id + (extractedProjectData ? '_extracted' : '')}
+                      initialProjectData={extractedProjectData || inspectingSub.projectData}
+                      projectType={inspectingSub.assignmentProjectType || 'vanilla'}
+                      readOnly={true}
+                    />
+                  </React.Suspense>
                 </div>
               </div>
             ) : videoEmbed ? (

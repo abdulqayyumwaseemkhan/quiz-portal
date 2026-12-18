@@ -238,22 +238,6 @@ const updateStudentProfile = asyncHandler(async (req, res) => {
   });
 });
 
-// Legacy ID lookup
-const verifyStudentId = asyncHandler(async (req, res) => {
-  const { studentId } = req.params;
-  const student = await Student.findOne({ studentId }).select('-passwordHash').lean();
-  if (student) {
-    if (student.isActive === false) {
-      res.status(403);
-      throw new Error('Student account is deactivated');
-    }
-    res.json(student);
-  } else {
-    res.status(404);
-    throw new Error('Student ID not found in record');
-  }
-});
-
 const getAvailableQuizzes = asyncHandler(async (req, res) => {
   const { studentId } = req.params;
   const student = req.student?.studentId === studentId
@@ -349,6 +333,20 @@ const getQuizForAttempt = asyncHandler(async (req, res) => {
   if (!student) {
     res.status(404);
     throw new Error('Student not found');
+  }
+
+  // Ensure the quiz belongs to this student's academy and their campus/batch
+  if (quiz.createdBy && String(quiz.createdBy) !== String(student.addedBy)) {
+    res.status(403);
+    throw new Error('You are not authorized to attempt this quiz');
+  }
+  if (quiz.campus && quiz.campus !== student.campus) {
+    res.status(403);
+    throw new Error('This quiz is not available for your campus');
+  }
+  if (quiz.batch && quiz.batch !== student.batch) {
+    res.status(403);
+    throw new Error('This quiz is not available for your batch');
   }
 
   // Check existing attempts for this student + quiz
@@ -643,6 +641,15 @@ const getStudentResult = asyncHandler(async (req, res) => {
     throw new Error('Result not found');
   }
 
+  if (
+    !req.student ||
+    String(result.studentId || '').trim().toLowerCase() !==
+      String(req.student.studentId || '').trim().toLowerCase()
+  ) {
+    res.status(403);
+    throw new Error('Not authorized to view this result');
+  }
+
   // If results are not released, don't send scores or specific answers
   if (!result.quizId?.resultsReleased) {
     return res.json({
@@ -840,6 +847,5 @@ module.exports = {
   submitQuiz,
   getStudentResult,
   checkAttemptStatus,
-  verifyStudentId,
   getStudentIdeSettings,
 };

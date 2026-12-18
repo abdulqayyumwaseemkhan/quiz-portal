@@ -16,7 +16,9 @@ const connectDB = async () => {
   if (!cached.promise) {
     const opts = {
       maxPoolSize: Number(process.env.MONGO_MAX_POOL_SIZE) || 15,
-      minPoolSize: 1,
+      // Serverless instances scale up/down frequently: avoid holding idle sockets on Atlas
+      minPoolSize: 0,
+      maxIdleTimeMS: 30000,
       serverSelectionTimeoutMS: 10000,
       socketTimeoutMS: 45000,
     };

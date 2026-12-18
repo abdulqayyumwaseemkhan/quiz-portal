@@ -16,8 +16,14 @@ import {
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 
+const QuizCodeEditor = React.lazy(() => import('../components/QuizCodeEditor'));
+
 function buildPreviewDocument(code, lang) {
   if (lang === 'react') {
+    const cleanedReactCode = String(code || '')
+      .replace(/^\s*import\s+[^;\n]+;?\s*$/gm, '')
+      .replace(/^\s*export\s+default\s+/gm, '')
+      .replace(/^\s*export\s+/gm, '');
     return `<!DOCTYPE html>
 <html>
   <head>
@@ -33,7 +39,7 @@ function buildPreviewDocument(code, lang) {
     <div id="root"></div>
     <script type="text/babel">
       try {
-        ${code || ''}
+        ${cleanedReactCode}
         if (typeof App !== 'undefined') {
           ReactDOM.createRoot(document.getElementById('root')).render(<App />);
         }
@@ -357,22 +363,6 @@ const QuizAttemptPage = () => {
     }
   }, [currentIdx, questions]);
 
-  const handleCodeKeyDown = (e) => {
-    if (e.key === 'Tab') {
-      e.preventDefault();
-      const start = e.target.selectionStart;
-      const end = e.target.selectionEnd;
-      const val = e.target.value;
-      const nextVal = val.substring(0, start) + '  ' + val.substring(end);
-      handleAnswerSelect(nextVal);
-      setTimeout(() => {
-        if (e.target) {
-          e.target.selectionStart = e.target.selectionEnd = start + 2;
-        }
-      }, 0);
-    }
-  };
-
   const getFormatTime = (seconds) => {
     if (!seconds || seconds < 0) return '0:00';
     const m = Math.floor(seconds / 60);
@@ -568,7 +558,7 @@ const QuizAttemptPage = () => {
                     onClick={() => setCodeTab('code')}
                     className={`px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-colors ${
                       codeTab === 'code'
-                        ? 'bg-[var(--accent)] text-white'
+                        ? 'bg-[var(--accent)] text-[var(--btn-primary-text)]'
                         : 'bg-[var(--bg-muted)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                     }`}
                   >
@@ -585,7 +575,7 @@ const QuizAttemptPage = () => {
                     }`}
                   >
                     <Play size={14} />
-                    <span>Run & Live Preview</span>
+                    <span>Live Preview</span>
                   </button>
                 </div>
 
@@ -600,50 +590,49 @@ const QuizAttemptPage = () => {
                     className="text-xs text-[var(--text-muted)] hover:text-[var(--text-secondary)] flex items-center gap-1"
                   >
                     <RotateCcw size={12} />
-                    <span>Reset Starter Code</span>
+                    <span>Reset Code</span>
                   </button>
                 )}
               </div>
 
+              <p className="text-[11px] text-[var(--text-secondary)] leading-relaxed">
+                Type <code className="font-mono px-1 py-0.5 rounded bg-[var(--bg-muted)]">&lt;div</code>, <code className="font-mono px-1 py-0.5 rounded bg-[var(--bg-muted)]">button</code> ya <code className="font-mono px-1 py-0.5 rounded bg-[var(--bg-muted)]">rafce</code> likh kar suggestions dekhein — <span className="font-semibold">Tab/Enter</span> se insert karein.
+              </p>
+
               {codeTab === 'code' ? (
-                <div className="rounded-md border border-[var(--border)] bg-[#1B222B] overflow-hidden">
-                  <div className="p-2 bg-[#171F29] border-b border-[#35414E] flex justify-between items-center text-[11px] text-[#A4AFBC] font-mono">
-                    <span>
-                      {currentQuestion.codeLanguage === 'react'
-                        ? 'React JSX Component'
-                        : currentQuestion.codeLanguage === 'javascript'
-                        ? 'JavaScript'
-                        : 'index.html (HTML & CSS)'}
-                    </span>
-                    <span className="text-[10px]">Supports Tab Indentation</span>
-                  </div>
-                  <textarea
+                <React.Suspense
+                  fallback={
+                    <div className="h-[340px] sm:h-[380px] rounded-xl border border-[var(--border)] bg-[var(--bg-muted)] flex flex-col items-center justify-center gap-3 text-[var(--text-secondary)]">
+                      <div className="w-7 h-7 rounded-full border-2 border-[var(--border)] border-t-[var(--accent)] animate-spin" />
+                      <span className="text-xs font-medium">Loading code editor...</span>
+                    </div>
+                  }
+                >
+                  <QuizCodeEditor
                     value={selectedAnswer}
-                    onChange={(e) => handleAnswerSelect(e.target.value)}
-                    onKeyDown={handleCodeKeyDown}
-                    placeholder="// Write your code solution here..."
-                    className="w-full h-80 p-4 font-mono text-xs sm:text-sm bg-transparent text-[#E6EBF1] resize-y focus:outline-none leading-relaxed"
-                    spellCheck="false"
+                    onChange={(nextVal) => handleAnswerSelect(nextVal)}
+                    language={currentQuestion.codeLanguage}
+                    questionId={currentQuestion._id}
                   />
-                </div>
+                </React.Suspense>
               ) : (
-                <div className="rounded-xl border border-[var(--border)] bg-white overflow-hidden shadow-inner">
-                  <div className="p-2 bg-slate-100 border-b text-[11px] text-slate-600 font-mono flex items-center justify-between">
+                <div className="rounded-xl border border-[var(--border)] overflow-hidden shadow-sm bg-[var(--bg-surface)]">
+                  <div className="px-3 py-2 bg-[var(--bg-muted)] border-b border-[var(--border)] text-[11px] text-[var(--text-secondary)] font-medium flex items-center justify-between gap-2">
                     <div className="flex items-center gap-2">
                       <div className="flex gap-1">
-                        <div className="w-2.5 h-2.5 rounded-full bg-rose-400" />
-                        <div className="w-2.5 h-2.5 rounded-full bg-amber-400" />
-                        <div className="w-2.5 h-2.5 rounded-full bg-emerald-400" />
+                        <div className="w-2.5 h-2.5 rounded-full bg-rose-400/80" />
+                        <div className="w-2.5 h-2.5 rounded-full bg-amber-400/80" />
+                        <div className="w-2.5 h-2.5 rounded-full bg-emerald-400/80" />
                       </div>
-                      <span>Live Output Preview</span>
+                      <span className="text-[var(--text-primary)] font-semibold">Live Output Preview</span>
                     </div>
-                    <span className="text-[10px] text-slate-400">Sandboxed Runtime</span>
+                    <span className="text-[10px]">Sandboxed Runtime</span>
                   </div>
                   <iframe
                     title="Live Preview"
                     srcDoc={buildPreviewDocument(selectedAnswer, currentQuestion.codeLanguage)}
                     sandbox="allow-scripts"
-                    className="w-full h-80 border-0"
+                    className="w-full h-[340px] sm:h-[380px] border-0 bg-white"
                   />
                 </div>
               )}

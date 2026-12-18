@@ -47,8 +47,7 @@ const AdminDashboard = () => {
       totalAssignments: 0,
     }
   );
-  const [studentsData, setStudentsData] = useState(cached?.studentsData || []);
-  const [resultsData, setResultsData] = useState(cached?.resultsData || []);
+  const [campusBreakdown, setCampusBreakdown] = useState(cached?.campusBreakdown || []);
   const [meta, setMeta] = useState(cached?.meta || { campuses: [], batches: [] });
   const [ideSettings, setIdeSettings] = useState(
     cached?.ideSettings || {
@@ -71,63 +70,42 @@ const AdminDashboard = () => {
     const hasCache = clientCache.has('admin_dashboard');
     if (!silent && !hasCache) setLoading(true);
     try {
-      const [quizRes, resultRes, studentRes, metaRes, lectureRes, attendanceRes, assignmentRes, ideRes] =
-        await Promise.all([
-          API.get('/quizzes'),
-          API.get('/admin/results'),
-          API.get('/admin/students'),
-          API.get('/admin/students/meta'),
-          API.get('/lectures').catch(() => ({ data: [] })),
-          API.get('/attendance/sessions').catch(() => ({ data: [] })),
-          API.get('/assignments').catch(() => ({ data: [] })),
-          API.get('/admin/ide-settings').catch(() => ({
-            data: {
-              enableHtmlPracticeIde: true,
-              enableReactPracticeIde: true,
-              enableNodePracticeIde: false,
-              enablePythonPracticeIde: false,
-              enableMernPracticeIde: false,
-              defaultPracticeStack: 'vanilla',
-            },
-          })),
-        ]);
+      const { data } = await API.get('/admin/dashboard-summary');
 
-      const newStats = {
-        totalQuizzes: quizRes.data.length,
-        totalAttempts: resultRes.data.length,
-        totalStudents: studentRes.data.length,
-        totalLectures: (lectureRes.data || []).length,
-        totalAttendanceSessions: (attendanceRes.data || []).length,
-        totalAssignments: (assignmentRes.data || []).length,
+      const nextStats = {
+        totalQuizzes: data.stats?.totalQuizzes || 0,
+        totalAttempts: data.stats?.totalAttempts || 0,
+        totalStudents: data.stats?.totalStudents || 0,
+        totalLectures: data.stats?.totalLectures || 0,
+        totalAttendanceSessions: data.stats?.totalAttendanceSessions || 0,
+        totalAssignments: data.stats?.totalAssignments || 0,
       };
-
       const newMeta = {
-        campuses: metaRes.data.campuses || [],
-        batches: metaRes.data.batches || [],
+        campuses: data.meta?.campuses || [],
+        batches: data.meta?.batches || [],
       };
-
       const nextIdeSettings = {
-        enableHtmlPracticeIde: ideRes?.data?.enableHtmlPracticeIde !== false,
-        enableReactPracticeIde: ideRes?.data?.enableReactPracticeIde !== false,
-        enableNodePracticeIde: Boolean(ideRes?.data?.enableNodePracticeIde),
-        enablePythonPracticeIde: Boolean(ideRes?.data?.enablePythonPracticeIde),
-        enableMernPracticeIde: Boolean(ideRes?.data?.enableMernPracticeIde),
-        defaultPracticeStack: ideRes?.data?.defaultPracticeStack || 'vanilla',
+        enableHtmlPracticeIde: data.ideSettings?.enableHtmlPracticeIde !== false,
+        enableReactPracticeIde: data.ideSettings?.enableReactPracticeIde !== false,
+        enableNodePracticeIde: Boolean(data.ideSettings?.enableNodePracticeIde),
+        enablePythonPracticeIde: Boolean(data.ideSettings?.enablePythonPracticeIde),
+        enableMernPracticeIde: Boolean(data.ideSettings?.enableMernPracticeIde),
+        defaultPracticeStack: data.ideSettings?.defaultPracticeStack || 'vanilla',
       };
+      const nextQuizzes = data.quizzes || [];
+      const nextCampusBreakdown = data.campusBreakdown || [];
 
-      setQuizzes(quizRes.data);
-      setResultsData(resultRes.data);
-      setStudentsData(studentRes.data);
+      setQuizzes(nextQuizzes);
+      setCampusBreakdown(nextCampusBreakdown);
       setMeta(newMeta);
-      setStats(newStats);
+      setStats(nextStats);
       setIdeSettings(nextIdeSettings);
 
       clientCache.set('admin_dashboard', {
-        quizzes: quizRes.data,
-        resultsData: resultRes.data,
-        studentsData: studentRes.data,
+        quizzes: nextQuizzes,
+        campusBreakdown: nextCampusBreakdown,
         meta: newMeta,
-        stats: newStats,
+        stats: nextStats,
         ideSettings: nextIdeSettings,
       });
     } catch {
@@ -692,35 +670,20 @@ const AdminDashboard = () => {
         <div className="mb-8">
           <h2 className="text-base font-bold mb-4">Campus Overview</h2>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            {[...new Set(studentsData.map((s) => s.campus))].filter(Boolean).map((campus) => {
-              const campusStudents = studentsData.filter((s) => s.campus === campus);
-              const campusStudentIds = new Set(campusStudents.map((s) => s.studentId));
-              const campusResults = resultsData.filter(
-                (r) => campusStudentIds.has(r.studentId) || r.campus === campus
-              );
-
-              const avgScore = campusResults.length
-                ? (
-                    campusResults.reduce((sum, r) => sum + Number(r.percentage || 0), 0) /
-                    campusResults.length
-                  ).toFixed(1)
-                : 0;
-
-              return (
-                <div key={campus} className="card p-5">
-                  <h3 className="font-bold text-sm mb-3 truncate">{campus}</h3>
-                  <div className="flex justify-between items-center text-xs mb-1.5">
-                    <span className="text-[var(--text-secondary)]">Students</span>
-                    <span className="font-bold">{campusStudents.length}</span>
-                  </div>
-                  <div className="flex justify-between items-center text-xs">
-                    <span className="text-[var(--text-secondary)]">Avg Quiz Score</span>
-                    <span className="font-bold text-[var(--accent)]">{avgScore}%</span>
-                  </div>
+            {campusBreakdown.map(({ campus, students, avgScore }) => (
+              <div key={campus} className="card p-5">
+                <h3 className="font-bold text-sm mb-3 truncate">{campus}</h3>
+                <div className="flex justify-between items-center text-xs mb-1.5">
+                  <span className="text-[var(--text-secondary)]">Students</span>
+                  <span className="font-bold">{students}</span>
                 </div>
-              );
-            })}
-            {studentsData.length === 0 && !loading && (
+                <div className="flex justify-between items-center text-xs">
+                  <span className="text-[var(--text-secondary)]">Avg Quiz Score</span>
+                  <span className="font-bold text-[var(--accent)]">{avgScore}%</span>
+                </div>
+              </div>
+            ))}
+            {campusBreakdown.length === 0 && !loading && (
               <p className="text-xs text-[var(--text-muted)]">No campus metrics yet.</p>
             )}
           </div>

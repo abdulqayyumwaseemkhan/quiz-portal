@@ -22,10 +22,10 @@ export default {
           950: '#0f172a',
         },
         brand: {
-          blue: '#2563eb',
-          hover: '#1d4ed8',
-          light: '#eff6ff',
-          cyan: '#0891b2',
+          blue: '#4f46e5',
+          hover: '#4338ca',
+          light: '#eef2ff',
+          cyan: '#0ea5e9',
           slate: '#0f172a',
         },
         light: {
@@ -36,7 +36,7 @@ export default {
         }
       },
       fontFamily: {
-        sans: ['"Inter"', 'system-ui', '-apple-system', 'BlinkMacSystemFont', 'sans-serif'],
+        sans: ['"Plus Jakarta Sans"', 'system-ui', '-apple-system', 'BlinkMacSystemFont', 'sans-serif'],
         mono: ['"JetBrains Mono"', 'ui-monospace', 'SFMono-Regular', 'monospace'],
       },
     },

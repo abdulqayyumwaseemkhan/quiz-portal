@@ -29,7 +29,7 @@ router.route('/')
 router.post('/:id/duplicate', protectAdmin, duplicateQuiz);
 
 router.route('/:id')
-  .get(getQuizById)
+  .get(protectAdmin, getQuizById)
   .put(protectAdmin, updateQuiz)
   .delete(protectAdmin, deleteQuiz);
 

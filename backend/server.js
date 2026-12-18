@@ -27,38 +27,29 @@ connectDB();
 app.use(helmet({ crossOriginResourcePolicy: { policy: 'cross-origin' } }));
 app.use(compression());
 
+const envOrigins = String(process.env.FRONTEND_URL || '')
+  .split(',')
+  .map((u) => u.trim().replace(/\/$/, '').toLowerCase())
+  .filter(Boolean);
+
 const allowedOrigins = [
-  process.env.FRONTEND_URL,
+  ...envOrigins,
   'https://bql.createxcore.com',
   'https://banoqabil-quiz-portal.vercel.app',
   'http://localhost:5173',
   'http://127.0.0.1:5173',
   'http://localhost:3000',
-  'http://localhost:5000'
-].filter(Boolean).map(url => url.replace(/\/$/, "").toLowerCase());
+  'http://localhost:5000',
+];
 
 function isOriginAllowed(origin) {
   if (!origin) return true;
-  const norm = origin.replace(/\/$/, "").toLowerCase();
+  const norm = origin.replace(/\/$/, '').toLowerCase();
   if (allowedOrigins.includes(norm)) return true;
-  if (norm.endsWith('.createxcore.com') || norm.endsWith('.vercel.app')) return true;
+  // Allow local dev servers on any localhost port
+  if (/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(norm)) return true;
   return false;
 }
-
-// Global preflight and CORS header injector
-app.use((req, res, next) => {
-  const origin = req.headers.origin;
-  if (isOriginAllowed(origin)) {
-    res.header('Access-Control-Allow-Origin', origin);
-    res.header('Access-Control-Allow-Credentials', 'true');
-    res.header('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE, PATCH, OPTIONS');
-    res.header('Access-Control-Allow-Headers', 'Origin, X-Requested-With, Content-Type, Accept, Authorization, X-Api-Version');
-  }
-  if (req.method === 'OPTIONS') {
-    return res.sendStatus(204);
-  }
-  next();
-});
 
 app.use(cors({
   origin: function (origin, callback) {

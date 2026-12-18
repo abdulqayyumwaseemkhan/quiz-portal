@@ -25,6 +25,7 @@ const {
   getCampuses,
   deleteCampus,
   getMasterStudentReport,
+  getDashboardSummary,
   getTeachers,
   addTeacher,
   updateTeacher,
@@ -46,6 +47,9 @@ router.post('/2fa/totp/disable', protectAdmin, disableTotp);
 router.post('/2fa/security-key/challenge', protectAdmin, getSecurityKeyChallenge);
 router.post('/2fa/security-key/register', protectAdmin, registerSecurityKey);
 router.delete('/2fa/security-key/:keyId', protectAdmin, removeSecurityKey);
+
+// Dashboard summary (single compact request)
+router.get('/dashboard-summary', protectAdmin, getDashboardSummary);
 
 // Student routes (Admin scoped)
 router.get('/reports/master-students', protectAdmin, getMasterStudentReport);

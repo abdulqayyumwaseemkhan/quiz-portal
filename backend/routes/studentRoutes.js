@@ -13,7 +13,6 @@ const {
   submitQuiz,
   getStudentResult,
   checkAttemptStatus,
-  verifyStudentId,
   getStudentIdeSettings,
 } = require('../controllers/studentController');
 
@@ -46,7 +45,6 @@ router.post('/login', loginStudent);
 router.get('/profile', protectStudent, getStudentProfile);
 router.put('/change-password', protectStudent, changeStudentPassword);
 router.put('/profile', protectStudent, updateStudentProfile);
-router.get('/verify-id/:studentId', verifyStudentId);
 router.get('/dashboard/:studentId', protectStudent, getStudentDashboard);
 
 // Quiz Routes
