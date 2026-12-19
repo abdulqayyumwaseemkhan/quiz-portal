@@ -58,6 +58,11 @@ const resultSchema = new mongoose.Schema({
     enum: ['graded', 'pending_manual_grading'],
     default: 'graded',
   },
+  // Ordered list of questions served for this attempt (random selection persisted for resume & grading)
+  servedQuestionIds: [{
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'Question',
+  }],
   draftAnswers: [{
     questionId: String,
     answer: String,

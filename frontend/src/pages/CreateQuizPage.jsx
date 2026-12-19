@@ -24,6 +24,10 @@ const CreateQuizPage = () => {
     shuffleQuestions: true,
     shuffleOptions: true,
     isPublished: true,
+    mcqCount: 0,
+    shortCount: 0,
+    longCount: 0,
+    codeCount: 0,
   });
   const [meta, setMeta] = useState({ campuses: [], batches: [] });
   const [loading, setLoading] = useState(false);
@@ -208,6 +212,38 @@ const CreateQuizPage = () => {
                 onChange={(e) => setFormData({ ...formData, attemptsAllowed: Number(e.target.value) })}
                 required
               />
+            </div>
+          </div>
+
+          <div className="p-4 rounded-xl bg-[var(--bg-muted)] border border-[var(--border)] space-y-4">
+            <div>
+              <div className="text-xs font-semibold uppercase tracking-wider text-[var(--text-secondary)]">
+                Questions Served Per Attempt
+              </div>
+              <p className="text-[11px] text-[var(--text-secondary)] mt-1">
+                Set how many questions of each type each student gets (e.g. 10 MCQs, 2 Short, 1 Practical). Leave 0 to serve every uploaded question. If the question bank has more than the required number, a random selection is served and shuffled for every attempt.
+              </p>
+            </div>
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+              {[
+                { key: 'mcqCount', label: 'MCQs' },
+                { key: 'shortCount', label: 'Short Q&A' },
+                { key: 'longCount', label: 'Long Theory' },
+                { key: 'codeCount', label: 'Practical / Code' },
+              ].map(({ key, label }) => (
+                <div key={key}>
+                  <label className="block text-xs font-medium text-[var(--text-secondary)] mb-1">
+                    {label}
+                  </label>
+                  <input
+                    type="number"
+                    min={0}
+                    className="input-field"
+                    value={formData[key]}
+                    onChange={(e) => setFormData({ ...formData, [key]: Math.max(0, Number(e.target.value) || 0) })}
+                  />
+                </div>
+              ))}
             </div>
           </div>
 

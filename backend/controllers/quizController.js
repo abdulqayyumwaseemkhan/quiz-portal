@@ -5,14 +5,67 @@ const Result = require('../models/Result');
 const cache = require('../utils/cache');
 const { getAdminScope } = require('../middleware/auth');
 
+const sanitizeQuestionCount = (value) => Math.max(0, Math.floor(Number(value) || 0));
+
+const normalizeQuestionType = (rawType, hasOptions, hasCodeMeta) => {
+  const t = String(rawType || '').trim().toLowerCase();
+  if (!t) {
+    if (hasOptions) return 'mcq';
+    if (hasCodeMeta) return 'code';
+    return 'short';
+  }
+  if (['mcq', 'multiple choice', 'multiple-choice', 'multiple choice question', 'objective'].includes(t)) return 'mcq';
+  if (['short', 'short question', 'short q&a', 'short qna', 'qna', 'short answer', 'saq'].includes(t)) return 'short';
+  if (['long', 'long question', 'long theory', 'theory', 'long answer', 'descriptive', 'essay'].includes(t)) return 'long';
+  if (['code', 'practical', 'coding', 'programming', 'live code', 'code challenge', 'lab', 'practical task'].includes(t)) return 'code';
+  return null;
+};
+
+const normalizeCodeLanguage = (rawLang) => {
+  const l = String(rawLang || '').trim().toLowerCase();
+  if (['react', 'jsx', 'react jsx'].includes(l)) return 'react';
+  if (['javascript', 'js', 'node', 'nodejs', 'vanilla'].includes(l)) return 'javascript';
+  return 'html_css';
+};
+
 async function syncQuizTotalMarks(quizId) {
-  const agg = await Question.aggregate([
-    { $match: { quizId: typeof quizId === 'string' ? new (require('mongoose').Types.ObjectId)(quizId) : quizId } },
-    { $group: { _id: '$quizId', total: { $sum: '$marks' } } },
-  ]);
-  const sumMarks = agg[0]?.total || 0;
-  if (sumMarks > 0) {
-    await Quiz.updateOne({ _id: quizId }, { $set: { totalMarks: sumMarks } });
+  const quiz = await Quiz.findById(quizId).select('mcqCount shortCount longCount codeCount').lean();
+  const questions = await Question.find({ quizId }).select('type marks').lean();
+  if (!quiz) return;
+
+  const counts = {
+    mcq: Number(quiz.mcqCount) || 0,
+    short: Number(quiz.shortCount) || 0,
+    long: Number(quiz.longCount) || 0,
+    code: Number(quiz.codeCount) || 0,
+  };
+  const hasSelection = Object.values(counts).some((c) => c > 0);
+
+  let total = 0;
+  if (!hasSelection) {
+    total = questions.reduce((sum, q) => sum + (Number(q.marks) || 1), 0);
+  } else {
+    const groups = { mcq: [], short: [], long: [], code: [] };
+    questions.forEach((q) => {
+      const t = groups[q.type] !== undefined ? q.type : 'mcq';
+      groups[t].push(Number(q.marks) || 1);
+    });
+    Object.entries(groups).forEach(([type, marksArr]) => {
+      if (marksArr.length === 0) return;
+      const sum = marksArr.reduce((a, b) => a + b, 0);
+      const requested = counts[type];
+      if (requested > 0) {
+        // Expected marks for the count served; exact sum if pool is fully served
+        total += marksArr.length <= requested ? sum : (sum / marksArr.length) * requested;
+      } else {
+        total += sum;
+      }
+    });
+    total = Number(total.toFixed(2));
+  }
+
+  if (total > 0) {
+    await Quiz.updateOne({ _id: quizId }, { $set: { totalMarks: total } });
   }
   cache.invalidate(`quiz:${quizId}`);
 }
@@ -36,6 +89,10 @@ const createQuiz = asyncHandler(async (req, res) => {
     resultsReleased,
     quizType,
     format,
+    mcqCount,
+    shortCount,
+    longCount,
+    codeCount,
   } = req.body;
 
   const quiz = await Quiz.create({
@@ -54,6 +111,10 @@ const createQuiz = asyncHandler(async (req, res) => {
     resultsReleased: Boolean(resultsReleased),
     quizType: quizType || 'quiz',
     format: format || 'hybrid',
+    mcqCount: sanitizeQuestionCount(mcqCount),
+    shortCount: sanitizeQuestionCount(shortCount),
+    longCount: sanitizeQuestionCount(longCount),
+    codeCount: sanitizeQuestionCount(codeCount),
     createdBy: req.admin._id,
   });
 
@@ -133,9 +194,30 @@ const updateQuiz = asyncHandler(async (req, res) => {
   if (req.body.hasOwnProperty('resultsReleased')) quiz.resultsReleased = Boolean(req.body.resultsReleased);
   if (req.body.quizType !== undefined) quiz.quizType = req.body.quizType;
   if (req.body.format !== undefined) quiz.format = req.body.format;
+  let countsChanged = false;
+  if (req.body.hasOwnProperty('mcqCount')) {
+    quiz.mcqCount = sanitizeQuestionCount(req.body.mcqCount);
+    countsChanged = true;
+  }
+  if (req.body.hasOwnProperty('shortCount')) {
+    quiz.shortCount = sanitizeQuestionCount(req.body.shortCount);
+    countsChanged = true;
+  }
+  if (req.body.hasOwnProperty('longCount')) {
+    quiz.longCount = sanitizeQuestionCount(req.body.longCount);
+    countsChanged = true;
+  }
+  if (req.body.hasOwnProperty('codeCount')) {
+    quiz.codeCount = sanitizeQuestionCount(req.body.codeCount);
+    countsChanged = true;
+  }
 
-  const updatedQuiz = await quiz.save();
+  let updatedQuiz = await quiz.save();
   cache.invalidate(`quiz:${quiz._id}`);
+  if (countsChanged) {
+    await syncQuizTotalMarks(quiz._id);
+    updatedQuiz = await Quiz.findById(quiz._id);
+  }
   res.json(updatedQuiz);
 });
 
@@ -165,6 +247,10 @@ const duplicateQuiz = asyncHandler(async (req, res) => {
     resultsReleased: false,
     quizType: original.quizType || 'quiz',
     format: original.format || 'hybrid',
+    mcqCount: original.mcqCount || 0,
+    shortCount: original.shortCount || 0,
+    longCount: original.longCount || 0,
+    codeCount: original.codeCount || 0,
     createdBy: req.admin._id,
   });
 
@@ -268,7 +354,9 @@ const bulkAddQuestions = asyncHandler(async (req, res) => {
           .map((o) => String(o ?? '').trim())
           .filter(Boolean);
 
-    let correct = String(raw.correctAnswer ?? raw.correctOption ?? '').trim();
+    const starterCode = String(raw.starterCode ?? raw.starter_code ?? '');
+    const hasCodeMeta = Boolean(starterCode.trim() || String(raw.codeLanguage ?? raw.language ?? '').trim());
+    const type = normalizeQuestionType(raw.type, rawOptions.length > 0, hasCodeMeta);
     const marks = Math.max(0.5, Number(raw.marks) || 1);
     const explanation = String(raw.explanation || '').trim();
 
@@ -276,28 +364,69 @@ const bulkAddQuestions = asyncHandler(async (req, res) => {
       errors.push({ row: idx + 1, message: 'Missing question text' });
       return;
     }
-    if (rawOptions.length < 2) {
-      errors.push({ row: idx + 1, message: 'At least 2 options are required' });
+    if (!type) {
+      errors.push({ row: idx + 1, message: `Unknown question type "${raw.type}"` });
       return;
     }
 
-    // Map letter answers like "A", "Option B", "1" to actual option string
-    const letterMatch = correct.match(/^(?:option\s*)?([a-eA-E])$/i);
-    if (letterMatch) {
-      const letterIdx = letterMatch[1].toUpperCase().charCodeAt(0) - 65;
-      if (rawOptions[letterIdx]) {
-        correct = rawOptions[letterIdx];
+    if (type === 'mcq') {
+      let correct = String(raw.correctAnswer ?? raw.correctOption ?? raw.correct ?? raw.answer ?? '').trim();
+
+      if (rawOptions.length < 2) {
+        errors.push({ row: idx + 1, message: 'At least 2 options are required' });
+        return;
       }
-    } else {
-      // Case-insensitive match against option values
-      const matchedOpt = rawOptions.find((o) => o.toLowerCase() === correct.toLowerCase());
-      if (matchedOpt) correct = matchedOpt;
+
+      // Map letter answers like "A", "Option B", "1" to actual option string
+      const letterMatch = correct.match(/^(?:option\s*)?([a-eA-E])$/i);
+      if (letterMatch) {
+        const letterIdx = letterMatch[1].toUpperCase().charCodeAt(0) - 65;
+        if (rawOptions[letterIdx]) {
+          correct = rawOptions[letterIdx];
+        }
+      } else {
+        // Case-insensitive match against option values
+        const matchedOpt = rawOptions.find((o) => o.toLowerCase() === correct.toLowerCase());
+        if (matchedOpt) correct = matchedOpt;
+      }
+
+      if (!correct || !rawOptions.includes(correct)) {
+        errors.push({
+          row: idx + 1,
+          message: `Correct option "${correct || '(empty)'}" does not match any provided option`,
+        });
+        return;
+      }
+
+      docsToInsert.push({
+        quizId: quiz._id,
+        questionText,
+        type: 'mcq',
+        options: rawOptions,
+        correctAnswer: correct,
+        marks,
+        explanation,
+      });
+      return;
     }
 
-    if (!correct || !rawOptions.includes(correct)) {
-      errors.push({
-        row: idx + 1,
-        message: `Correct option "${correct || '(empty)'}" does not match any provided option`,
+    // Short / Long theory questions (model answer is optional grading rubric)
+    // and Practical / Code questions (language + starter code, model answer optional)
+    const modelAnswer = String(
+      raw.correctAnswer ?? raw.modelAnswer ?? raw.model_answer ?? raw.answer ?? raw.correctOption ?? ''
+    ).trim();
+
+    if (type === 'code') {
+      docsToInsert.push({
+        quizId: quiz._id,
+        questionText,
+        type: 'code',
+        codeLanguage: normalizeCodeLanguage(raw.codeLanguage ?? raw.language),
+        starterCode,
+        options: [],
+        correctAnswer: modelAnswer,
+        marks,
+        explanation,
       });
       return;
     }
@@ -305,9 +434,9 @@ const bulkAddQuestions = asyncHandler(async (req, res) => {
     docsToInsert.push({
       quizId: quiz._id,
       questionText,
-      type: 'mcq',
-      options: rawOptions,
-      correctAnswer: correct,
+      type,
+      options: [],
+      correctAnswer: modelAnswer,
       marks,
       explanation,
     });

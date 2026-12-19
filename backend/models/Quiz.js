@@ -72,6 +72,27 @@ const quizSchema = new mongoose.Schema({
     enum: ['mcq_only', 'qna_only', 'hybrid'],
     default: 'hybrid',
   },
+  // Number of questions of each type served per attempt (0 = serve all uploaded)
+  mcqCount: {
+    type: Number,
+    default: 0,
+    min: 0,
+  },
+  shortCount: {
+    type: Number,
+    default: 0,
+    min: 0,
+  },
+  longCount: {
+    type: Number,
+    default: 0,
+    min: 0,
+  },
+  codeCount: {
+    type: Number,
+    default: 0,
+    min: 0,
+  },
 }, { timestamps: true });
 
 quizSchema.index({ createdBy: 1, isPublished: 1, campus: 1, batch: 1 });

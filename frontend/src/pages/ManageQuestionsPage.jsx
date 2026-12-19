@@ -17,34 +17,89 @@ import {
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 
-const MCQ_ALIASES = {
+const QUESTION_TYPE_ALIASES = {
+  mcq: ['mcq', 'multiple choice', 'multiple-choice', 'multiple choice question', 'objective'],
+  short: ['short', 'short question', 'short q&a', 'short qna', 'qna', 'short answer', 'saq'],
+  long: ['long', 'long question', 'long theory', 'theory', 'long answer', 'descriptive', 'essay'],
+  code: ['code', 'practical', 'coding', 'programming', 'live code', 'code challenge', 'lab', 'practical task'],
+};
+
+const QUESTION_TYPE_LABELS = {
+  mcq: 'MCQ',
+  short: 'Short Q&A',
+  long: 'Long Theory',
+  code: 'Practical / Code',
+};
+
+const CODE_LANGUAGE_LABELS = {
+  html_css: 'HTML & CSS',
+  react: 'React',
+  javascript: 'JavaScript',
+};
+
+const TEMPLATE_HEADERS = [
+  'Type',
+  'Question',
+  'Option A',
+  'Option B',
+  'Option C',
+  'Option D',
+  'Option E',
+  'Correct Answer / Model Answer',
+  'Marks',
+  'Explanation',
+  'Language',
+  'Starter Code',
+];
+
+function normalizeQuestionType(rawType) {
+  const t = String(rawType || '').trim().toLowerCase();
+  if (!t) return '';
+  const match = Object.entries(QUESTION_TYPE_ALIASES).find(([, aliases]) => aliases.includes(t));
+  return match ? match[0] : '';
+}
+
+function normalizeCodeLanguage(rawLang) {
+  const l = String(rawLang || '').trim().toLowerCase();
+  if (['react', 'jsx', 'react jsx'].includes(l)) return 'react';
+  if (['javascript', 'js', 'node', 'nodejs', 'vanilla'].includes(l)) return 'javascript';
+  return 'html_css';
+}
+
+const QUESTION_COLUMN_ALIASES = {
+  type: ['type', 'question type', 'questiontype', 'category'],
   questionText: ['question', 'question text', 'questiontext', 'prompt', 'q'],
   optionA: ['option a', 'a', 'option 1', 'opt a', 'choice a'],
   optionB: ['option b', 'b', 'option 2', 'opt b', 'choice b'],
   optionC: ['option c', 'c', 'option 3', 'opt c', 'choice c'],
   optionD: ['option d', 'd', 'option 4', 'opt d', 'choice d'],
   optionE: ['option e', 'e', 'option 5', 'opt e', 'choice e'],
-  correctOption: ['correct option', 'correct answer', 'correct', 'answer', 'key'],
+  correctOption: [
+    'correct answer / model answer',
+    'correct option',
+    'correct answer',
+    'correct',
+    'answer',
+    'key',
+    'model answer',
+    'modelanswer',
+    'rubric',
+  ],
   marks: ['marks', 'mark', 'points', 'score', 'weight'],
   explanation: ['explanation', 'rationale', 'note', 'feedback'],
+  language: ['language', 'code language', 'codelanguage', 'lang', 'stack', 'environment'],
+  starterCode: ['starter code', 'startercode', 'starter_code', 'boilerplate', 'template', 'starter template'],
 };
 
-function autoMapMcqColumns(headers) {
-  const map = {
-    questionText: '',
-    optionA: '',
-    optionB: '',
-    optionC: '',
-    optionD: '',
-    optionE: '',
-    correctOption: '',
-    marks: '',
-    explanation: '',
-  };
+function autoMapQuestionColumns(headers) {
+  const map = {};
+  Object.keys(QUESTION_COLUMN_ALIASES).forEach((key) => {
+    map[key] = '';
+  });
 
   headers.forEach((h) => {
-    const clean = String(h || '').trim().toLowerCase();
-    for (const [key, aliases] of Object.entries(MCQ_ALIASES)) {
+    const clean = String(h || '').replace(/^\uFEFF/, '').trim().toLowerCase();
+    for (const [key, aliases] of Object.entries(QUESTION_COLUMN_ALIASES)) {
       if (!map[key] && aliases.includes(clean)) {
         map[key] = h;
       }
@@ -130,10 +185,10 @@ const ManageQuestionsPage = () => {
     explanation: '',
   });
 
-  // Bulk MCQ upload modal state
+  // Bulk upload modal state (MCQ + Short/Long Q&A + Practical/Code)
   const [showBulkModal, setShowBulkModal] = useState(false);
   const [rawRows, setRawRows] = useState([]);
-  const [colMap, setColMap] = useState(autoMapMcqColumns([]));
+  const [colMap, setColMap] = useState(autoMapQuestionColumns([]));
   const [importing, setImporting] = useState(false);
 
   useEffect(() => {
@@ -226,35 +281,131 @@ const ManageQuestionsPage = () => {
     }
   };
 
-  const handleDownloadMcqTemplate = () => {
+  const handleDownloadTemplate = () => {
     const sample = [
       {
+        Type: 'mcq',
         Question: 'Which hook is used to manage state in a functional React component?',
         'Option A': 'useEffect',
         'Option B': 'useState',
         'Option C': 'useContext',
         'Option D': 'useMemo',
         'Option E': '',
-        'Correct Option': 'B',
+        'Correct Answer / Model Answer': 'B',
         Marks: 2,
         Explanation: 'useState returns a stateful value and a function to update it.',
+        Language: '',
+        'Starter Code': '',
       },
       {
+        Type: 'mcq',
         Question: 'Which CSS property enables Flexbox layout?',
         'Option A': 'display: block',
         'Option B': 'display: grid',
         'Option C': 'display: flex',
         'Option D': 'position: absolute',
         'Option E': '',
-        'Correct Option': 'C',
+        'Correct Answer / Model Answer': 'C',
         Marks: 1,
         Explanation: 'display: flex turns an element into a flex container.',
+        Language: '',
+        'Starter Code': '',
+      },
+      {
+        Type: 'short',
+        Question: 'What is the difference between == and === in JavaScript?',
+        'Option A': '',
+        'Option B': '',
+        'Option C': '',
+        'Option D': '',
+        'Option E': '',
+        'Correct Answer / Model Answer':
+          '== compares values after type coercion, while === compares both value and type without coercion.',
+        Marks: 2,
+        Explanation: '',
+        Language: '',
+        'Starter Code': '',
+      },
+      {
+        Type: 'long',
+        Question: 'Explain the React component lifecycle and how hooks map to its phases.',
+        'Option A': '',
+        'Option B': '',
+        'Option C': '',
+        'Option D': '',
+        'Option E': '',
+        'Correct Answer / Model Answer':
+          'Key points: mount, update and unmount phases; useEffect handles side effects; cleanup functions run before unmount or re-run.',
+        Marks: 5,
+        Explanation: '',
+        Language: '',
+        'Starter Code': '',
+      },
+      {
+        Type: 'code',
+        Question: 'Build a responsive pricing card in HTML & CSS with a title, price and CTA button.',
+        'Option A': '',
+        'Option B': '',
+        'Option C': '',
+        'Option D': '',
+        'Option E': '',
+        'Correct Answer / Model Answer':
+          'Card should be responsive, centered, with clear typography and a hover state on the CTA button.',
+        Marks: 10,
+        Explanation: '',
+        Language: 'html_css',
+        'Starter Code':
+          '<!DOCTYPE html>\n<html lang="en">\n<head>\n  <meta charset="UTF-8" />\n  <title>Pricing Card</title>\n</head>\n<body>\n  <!-- Build your pricing card here -->\n</body>\n</html>',
       },
     ];
-    const ws = XLSX.utils.json_to_sheet(sample);
+
+    const ws = XLSX.utils.json_to_sheet(sample, { header: TEMPLATE_HEADERS });
+    ws['!cols'] = [
+      { wch: 10 },
+      { wch: 45 },
+      { wch: 20 },
+      { wch: 20 },
+      { wch: 20 },
+      { wch: 20 },
+      { wch: 12 },
+      { wch: 42 },
+      { wch: 8 },
+      { wch: 35 },
+      { wch: 14 },
+      { wch: 50 },
+    ];
+
     const wb = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(wb, ws, 'MCQs');
-    XLSX.writeFile(wb, 'mcq_import_template.xlsx');
+    XLSX.utils.book_append_sheet(wb, ws, 'Questions');
+
+    const requiredMix = [
+      ['MCQs', quiz?.mcqCount],
+      ['Short Q&A', quiz?.shortCount],
+      ['Long Theory', quiz?.longCount],
+      ['Practical / Code', quiz?.codeCount],
+    ]
+      .filter(([, count]) => Number(count) > 0)
+      .map(([label, count]) => `${count} ${label}`);
+
+    const instructionRows = [
+      ['How to fill this quiz question template'],
+      ['1. Fill the "Questions" sheet — one question per row. Do not change the column headers.'],
+      ['2. Type column accepts: mcq, short, long, code (the word "practical" is also accepted for code).'],
+      ['3. MCQ rows: fill Option A–E (E is optional) and put the correct option letter (A–E) or exact option text in "Correct Answer / Model Answer".'],
+      ['4. Short / Long rows: leave options blank; write the model answer or grading rubric in "Correct Answer / Model Answer" (optional).'],
+      ['5. Practical / Code rows: set Language to html_css, react or javascript and paste boilerplate in "Starter Code" (optional).'],
+      ['6. Sample rows are examples — overwrite them or delete them before uploading.'],
+      ['7. Blank rows are ignored automatically.'],
+      [],
+      requiredMix.length > 0
+        ? [`Required mix per attempt for this quiz: ${requiredMix.join(', ')}. You may upload more questions than required — each student gets a random shuffled subset.`]
+        : ['No fixed per-attempt mix is set for this quiz — every uploaded question will be served.'],
+    ];
+    const instructions = XLSX.utils.aoa_to_sheet(instructionRows);
+    instructions['!cols'] = [{ wch: 120 }];
+    XLSX.utils.book_append_sheet(wb, instructions, 'Instructions');
+
+    XLSX.writeFile(wb, 'quiz_questions_template.xlsx');
   };
 
   const handleFileUpload = (e) => {
@@ -266,7 +417,7 @@ const ManageQuestionsPage = () => {
       try {
         const bytes = new Uint8Array(evt.target.result);
         const wb = XLSX.read(bytes, { type: 'array' });
-        const ws = wb.Sheets[wb.SheetNames[0]];
+        const ws = wb.Sheets['Questions'] || wb.Sheets[wb.SheetNames[0]];
         const json = XLSX.utils.sheet_to_json(ws, { defval: '' });
         if (!json.length) {
           toast.error('Uploaded file is empty');
@@ -274,7 +425,7 @@ const ManageQuestionsPage = () => {
         }
         const cols = Object.keys(json[0]);
         setRawRows(json);
-        setColMap(autoMapMcqColumns(cols));
+        setColMap(autoMapQuestionColumns(cols));
       } catch {
         toast.error('Invalid Excel/CSV file');
       }
@@ -287,8 +438,9 @@ const ManageQuestionsPage = () => {
     if (!rawRows.length) return [];
     const existingSet = new Set(questions.map((q) => q.questionText.trim().toLowerCase()));
     const seenInFile = new Set();
+    const rows = [];
 
-    return rawRows.map((row, idx) => {
+    rawRows.forEach((row, idx) => {
       const questionText = String(row[colMap.questionText] ?? '').trim();
       const optA = String(row[colMap.optionA] ?? '').trim();
       const optB = String(row[colMap.optionB] ?? '').trim();
@@ -297,18 +449,56 @@ const ManageQuestionsPage = () => {
       const optE = colMap.optionE ? String(row[colMap.optionE] ?? '').trim() : '';
       const options = [optA, optB, optC, optD, optE].filter(Boolean);
 
-      const rawCorrect = String(row[colMap.correctOption] ?? '').trim();
-      const resolvedCorrect = resolveCorrectAnswerText(rawCorrect, options);
-      const marks = Math.max(0.5, Number(row[colMap.marks]) || 1);
+      const typeRaw = colMap.type ? String(row[colMap.type] ?? '').trim() : '';
+      const rawCorrect = colMap.correctOption ? String(row[colMap.correctOption] ?? '').trim() : '';
+      const marksRaw = colMap.marks ? row[colMap.marks] : '';
+      const marks = Math.max(0.5, Number(marksRaw) || 1);
       const explanation = colMap.explanation ? String(row[colMap.explanation] ?? '').trim() : '';
+      const languageRaw = colMap.language ? String(row[colMap.language] ?? '').trim() : '';
+      const starterCode = colMap.starterCode ? String(row[colMap.starterCode] ?? '') : '';
+
+      // Skip completely blank spacer rows in the template
+      if (
+        !questionText &&
+        options.length === 0 &&
+        !rawCorrect &&
+        !typeRaw &&
+        !languageRaw &&
+        !starterCode.trim()
+      ) {
+        return;
+      }
 
       const issues = [];
+      let type = normalizeQuestionType(typeRaw);
+
+      if (typeRaw) {
+        if (!type) issues.push(`Unknown type "${typeRaw}"`);
+      } else {
+        // Backward compatibility with old MCQ-only template (no Type column)
+        if (options.length > 0 || /^(?:option\s*)?[a-eA-E]$/i.test(rawCorrect)) type = 'mcq';
+        else if (languageRaw || starterCode.trim()) type = 'code';
+        else type = 'short';
+      }
+
       if (!questionText) issues.push('Missing question text');
-      if (options.length < 2) issues.push('Fewer than 2 options');
-      if (!rawCorrect) {
-        issues.push('Missing correct option');
-      } else if (!resolvedCorrect) {
-        issues.push(`Correct option "${rawCorrect}" not in A–E`);
+
+      let resolvedCorrect = '';
+      let codeLanguage = 'html_css';
+
+      if (type === 'mcq') {
+        if (options.length < 2) issues.push('MCQ needs at least 2 options');
+        if (!rawCorrect) {
+          issues.push('Missing correct option');
+        } else {
+          resolvedCorrect = resolveCorrectAnswerText(rawCorrect, options);
+          if (!resolvedCorrect) issues.push(`Correct option "${rawCorrect}" not in A–E`);
+        }
+      } else if (type === 'code') {
+        codeLanguage = normalizeCodeLanguage(languageRaw);
+        resolvedCorrect = rawCorrect;
+      } else if (type) {
+        resolvedCorrect = rawCorrect;
       }
 
       const qLower = questionText.toLowerCase();
@@ -318,18 +508,23 @@ const ManageQuestionsPage = () => {
         seenInFile.add(qLower);
       }
 
-      return {
+      rows.push({
         rowNumber: idx + 1,
+        type,
         questionText,
-        options,
+        options: type === 'mcq' ? options : [],
         rawCorrect,
         correctAnswer: resolvedCorrect,
+        codeLanguage,
+        starterCode: type === 'code' ? starterCode : '',
         marks,
         explanation,
         issues,
         isValid: issues.length === 0,
-      };
+      });
     });
+
+    return rows;
   }, [rawRows, colMap, questions]);
 
   const validPreviewQuestions = useMemo(
@@ -342,7 +537,16 @@ const ManageQuestionsPage = () => {
     setImporting(true);
     try {
       const { data } = await API.post(`/quizzes/${quizId}/questions/bulk`, {
-        questions: validPreviewQuestions,
+        questions: validPreviewQuestions.map((q) => ({
+          type: q.type,
+          questionText: q.questionText,
+          options: q.type === 'mcq' ? q.options : [],
+          correctAnswer: q.correctAnswer,
+          marks: q.marks,
+          explanation: q.explanation,
+          codeLanguage: q.type === 'code' ? q.codeLanguage : undefined,
+          starterCode: q.type === 'code' ? q.starterCode : '',
+        })),
       });
       setQuestions((prev) => [...prev, ...(data.questions || [])]);
       setShowBulkModal(false);
@@ -359,6 +563,26 @@ const ManageQuestionsPage = () => {
     () => questions.reduce((sum, q) => sum + (Number(q.marks) || 1), 0),
     [questions]
   );
+
+  const typeCounts = useMemo(
+    () =>
+      questions.reduce((acc, q) => {
+        const t = QUESTION_TYPE_LABELS[q.type] ? q.type : 'mcq';
+        acc[t] = (acc[t] || 0) + 1;
+        return acc;
+      }, {}),
+    [questions]
+  );
+
+  const requiredMix = useMemo(() => {
+    if (!quiz) return [];
+    return [
+      { type: 'mcq', label: 'MCQ', count: Number(quiz.mcqCount) || 0 },
+      { type: 'short', label: 'Short', count: Number(quiz.shortCount) || 0 },
+      { type: 'long', label: 'Long', count: Number(quiz.longCount) || 0 },
+      { type: 'code', label: 'Practical', count: Number(quiz.codeCount) || 0 },
+    ].filter((item) => item.count > 0);
+  }, [quiz]);
 
   return (
     <div className="min-h-screen flex flex-col lg:flex-row">
@@ -379,18 +603,41 @@ const ManageQuestionsPage = () => {
             <h1 className="text-2xl sm:text-3xl font-bold mt-0.5">{quiz?.title || 'Quiz Questions'}</h1>
             <p className="text-sm text-[var(--text-secondary)] mt-1">
               {questions.length} Questions • {totalMarksSum} Total Marks
+              {Object.keys(typeCounts).length > 0 && (
+                <span>
+                  {' '}
+                  •{' '}
+                  {Object.entries(typeCounts)
+                    .map(([t, count]) => `${count} ${QUESTION_TYPE_LABELS[t] || t}`)
+                    .join(' • ')}
+                </span>
+              )}
             </p>
+            {requiredMix.length > 0 && (
+              <p className="text-xs text-[var(--accent)] mt-1.5 font-medium">
+                Serving per attempt:{' '}
+                {requiredMix
+                  .map(({ type, label, count }) => {
+                    const available = typeCounts[type] || 0;
+                    return available < count
+                      ? `${count} ${label} (only ${available} in bank)`
+                      : `${count} ${label}`;
+                  })
+                  .join(', ')}{' '}
+                — randomly picked &amp; shuffled from the bank
+              </p>
+            )}
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5">
-            <button onClick={handleDownloadMcqTemplate} className="btn-secondary text-xs sm:text-sm flex items-center gap-2">
-              <FileSpreadsheet size={16} /> MCQ Template
+            <button onClick={handleDownloadTemplate} className="btn-secondary text-xs sm:text-sm flex items-center gap-2">
+              <FileSpreadsheet size={16} /> Download Template
             </button>
             <button
               onClick={() => setShowBulkModal(true)}
               className="btn-secondary text-xs sm:text-sm flex items-center gap-2"
             >
-              <Upload size={16} /> Bulk Upload MCQs
+              <Upload size={16} /> Bulk Upload Questions
             </button>
             <button
               onClick={() => setShowAdd(!showAdd)}
@@ -679,7 +926,7 @@ const ManageQuestionsPage = () => {
               <HelpCircle size={40} className="mx-auto text-[var(--text-muted)] mb-3" />
               <p className="font-semibold text-base">No questions in this quiz yet</p>
               <p className="text-xs text-[var(--text-secondary)] mt-1">
-                Add questions manually or use Bulk Upload MCQs (.xlsx / .csv).
+                Add questions manually or download the template and use Bulk Upload Questions (.xlsx / .csv) for MCQs, Q&amp;A and Practical tasks.
               </p>
             </div>
           )}
@@ -851,15 +1098,15 @@ const ManageQuestionsPage = () => {
           </div>
         )}
 
-        {/* Bulk MCQ Upload Modal */}
+        {/* Bulk Upload Modal (MCQ + Short/Long Q&A + Practical/Code) */}
         {showBulkModal && (
           <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
             <div className="card max-w-5xl w-full p-6 space-y-4 max-h-[90vh] flex flex-col">
               <div className="flex justify-between items-center">
                 <div>
-                  <h3 className="text-lg font-bold">Bulk Upload MCQs (.xlsx / .csv)</h3>
+                  <h3 className="text-lg font-bold">Bulk Upload Questions (.xlsx / .csv)</h3>
                   <p className="text-xs text-[var(--text-secondary)]">
-                    Columns: Question, Option A, B, C, D, (optional E), Correct Option (A/B/C/D or exact text), Marks, Explanation
+                    Mix MCQs, Short Q&amp;A, Long Theory and Practical/Code in one file. Columns: Type, Question, Option A–E, Correct Answer / Model Answer, Marks, Explanation, Language, Starter Code
                   </p>
                 </div>
                 <button
@@ -877,9 +1124,12 @@ const ManageQuestionsPage = () => {
                   <Upload size={14} /> Choose Excel / CSV
                   <input type="file" accept=".xlsx,.xls,.csv" onChange={handleFileUpload} className="hidden" />
                 </label>
-                <button onClick={handleDownloadMcqTemplate} className="btn-secondary text-xs flex items-center gap-1.5">
+                <button onClick={handleDownloadTemplate} className="btn-secondary text-xs flex items-center gap-1.5">
                   <FileSpreadsheet size={14} /> Download Template
                 </button>
+                <span className="text-[11px] text-[var(--text-secondary)]">
+                  Type: mcq, short, long, code (practical). Legacy MCQ-only sheets are still supported.
+                </span>
               </div>
 
               {rawRows.length > 0 && (
@@ -901,9 +1151,10 @@ const ManageQuestionsPage = () => {
                       <thead className="bg-[var(--bg-muted)] text-[var(--text-secondary)] uppercase sticky top-0">
                         <tr>
                           <th className="px-3 py-2">#</th>
+                          <th className="px-3 py-2">Type</th>
                           <th className="px-3 py-2">Question</th>
-                          <th className="px-3 py-2">Options</th>
-                          <th className="px-3 py-2">Correct Answer</th>
+                          <th className="px-3 py-2">Options / Details</th>
+                          <th className="px-3 py-2">Answer / Model Answer</th>
                           <th className="px-3 py-2">Marks</th>
                           <th className="px-3 py-2">Validation</th>
                         </tr>
@@ -912,14 +1163,30 @@ const ManageQuestionsPage = () => {
                         {previewQuestions.map((row) => (
                           <tr key={row.rowNumber} className={row.isValid ? '' : 'bg-rose-500/5'}>
                             <td className="px-3 py-2">{row.rowNumber}</td>
+                            <td className="px-3 py-2 whitespace-nowrap">
+                              {row.type ? QUESTION_TYPE_LABELS[row.type] : '—'}
+                            </td>
                             <td className="px-3 py-2 max-w-xs truncate" title={row.questionText}>
                               {row.questionText || '—'}
                             </td>
-                            <td className="px-3 py-2 text-[var(--text-secondary)]">
-                              {row.options.join(' | ')}
+                            <td className="px-3 py-2 text-[var(--text-secondary)] max-w-xs">
+                              {row.type === 'mcq' ? (
+                                <span className="line-clamp-2" title={row.options.join(' | ')}>
+                                  {row.options.join(' | ')}
+                                </span>
+                              ) : row.type === 'code' ? (
+                                <span>
+                                  {CODE_LANGUAGE_LABELS[row.codeLanguage] || 'HTML & CSS'}
+                                  {row.starterCode?.trim() ? ' • Starter code' : ''}
+                                </span>
+                              ) : (
+                                '—'
+                              )}
                             </td>
-                            <td className="px-3 py-2 font-semibold text-emerald-600">
-                              {row.correctAnswer || row.rawCorrect || '—'}
+                            <td className="px-3 py-2 font-semibold text-emerald-600 max-w-xs">
+                              <span className="line-clamp-2" title={row.correctAnswer || row.rawCorrect}>
+                                {row.correctAnswer || row.rawCorrect || '—'}
+                              </span>
                             </td>
                             <td className="px-3 py-2">{row.marks}</td>
                             <td className="px-3 py-2">

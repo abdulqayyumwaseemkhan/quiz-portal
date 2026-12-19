@@ -35,6 +35,64 @@ function shuffleArray(arr) {
   return copy;
 }
 
+const QUESTION_TYPES = ['mcq', 'short', 'long', 'code'];
+
+function getServeCounts(quiz) {
+  return {
+    mcq: Math.max(0, Math.floor(Number(quiz?.mcqCount) || 0)),
+    short: Math.max(0, Math.floor(Number(quiz?.shortCount) || 0)),
+    long: Math.max(0, Math.floor(Number(quiz?.longCount) || 0)),
+    code: Math.max(0, Math.floor(Number(quiz?.codeCount) || 0)),
+  };
+}
+
+// Pick the questions served for a new attempt:
+// - If counts are configured per type, randomly sample up to that count from each type's pool.
+// - Otherwise serve the whole bank.
+// - Order is shuffled when shuffleQuestions is enabled.
+function pickQuestionsForAttempt(fullQuestions, quiz) {
+  const counts = getServeCounts(quiz);
+  const hasConfiguredCounts = Object.values(counts).some((c) => c > 0);
+
+  if (!hasConfiguredCounts) {
+    return quiz?.shuffleQuestions !== false ? shuffleArray(fullQuestions) : [...fullQuestions];
+  }
+
+  const grouped = { mcq: [], short: [], long: [], code: [] };
+  fullQuestions.forEach((q, index) => {
+    const type = grouped[q.type] !== undefined ? q.type : 'mcq';
+    grouped[type].push({ q, index });
+  });
+
+  const picked = [];
+  QUESTION_TYPES.forEach((type) => {
+    const pool = grouped[type];
+    if (pool.length === 0) return;
+    const requested = counts[type];
+    if (requested > 0) {
+      const sampled = shuffleArray(pool).slice(0, requested);
+      if (quiz?.shuffleQuestions === false) {
+        sampled.sort((a, b) => a.index - b.index);
+      }
+      picked.push(...sampled.map((item) => item.q));
+    } else {
+      picked.push(...pool.map((item) => item.q));
+    }
+  });
+
+  return quiz?.shuffleQuestions !== false ? shuffleArray(picked) : picked;
+}
+
+// Resolve the exact ordered question set persisted on an attempt (keeps resume & grading consistent)
+function resolveServedQuestions(fullQuestions, attempt) {
+  const storedIds = attempt?.servedQuestionIds;
+  if (Array.isArray(storedIds) && storedIds.length > 0) {
+    const byId = new Map(fullQuestions.map((q) => [String(q._id), q]));
+    return storedIds.map((id) => byId.get(String(id))).filter(Boolean);
+  }
+  return fullQuestions;
+}
+
 async function getCachedQuizAndQuestions(quizId) {
   const cacheKey = `quiz:${quizId}:bundle`;
   const cached = cache.get(cacheKey);
@@ -357,9 +415,20 @@ const getQuizForAttempt = asyncHandler(async (req, res) => {
   const submittedAttempts = existingAttempts.filter((a) => a.status !== 'in_progress');
   const attemptsAllowed = Math.max(1, quiz.attemptsAllowed || 1);
   const durationSeconds = Math.max(60, (quiz.duration || 30) * 60);
+  let servedQuestions = null;
 
   // If there is an active in_progress attempt, check active time & resume
   if (activeAttempt) {
+    const hasStoredSelection =
+      Array.isArray(activeAttempt.servedQuestionIds) && activeAttempt.servedQuestionIds.length > 0;
+    if (hasStoredSelection) {
+      servedQuestions = resolveServedQuestions(fullQuestions, activeAttempt);
+    } else {
+      // Legacy in-progress attempt: assign and persist a selection now
+      servedQuestions = pickQuestionsForAttempt(fullQuestions, quiz);
+      activeAttempt.servedQuestionIds = servedQuestions.map((q) => q._id);
+    }
+
     let currentActive = activeAttempt.totalActiveSeconds || 0;
     if (!activeAttempt.isPaused) {
       const lastTick = activeAttempt.lastSavedAt
@@ -379,8 +448,8 @@ const getQuizForAttempt = asyncHandler(async (req, res) => {
     const remainingSeconds = durationSeconds - currentActive;
 
     if (remainingSeconds <= 0) {
-      // Auto-submit expired attempt on the server
-      const graded = gradeAttemptAnswers(fullQuestions, activeAttempt.draftAnswers || []);
+      // Auto-submit expired attempt on the server (grade only the questions served for this attempt)
+      const graded = gradeAttemptAnswers(servedQuestions, activeAttempt.draftAnswers || []);
       activeAttempt.status = 'submitted';
       activeAttempt.answers = graded.processedAnswers;
       activeAttempt.score = graded.score;
@@ -402,6 +471,8 @@ const getQuizForAttempt = asyncHandler(async (req, res) => {
     }
 
     const nextAttemptNo = submittedAttempts.length + 1;
+    servedQuestions = pickQuestionsForAttempt(fullQuestions, quiz);
+    const servedTotalMarks = servedQuestions.reduce((sum, q) => sum + (Number(q.marks) || 1), 0);
     try {
       activeAttempt = await Result.create({
         studentName: student.fullName,
@@ -416,10 +487,11 @@ const getQuizForAttempt = asyncHandler(async (req, res) => {
         totalActiveSeconds: 0,
         isPaused: false,
         pausedAt: null,
+        servedQuestionIds: servedQuestions.map((q) => q._id),
         draftAnswers: [],
         answers: [],
         score: 0,
-        totalPossibleMarks: quiz.totalMarks || 0,
+        totalPossibleMarks: servedTotalMarks,
         percentage: 0,
         gradingStatus: 'graded',
       });
@@ -427,13 +499,15 @@ const getQuizForAttempt = asyncHandler(async (req, res) => {
       // Handle race condition if student double-clicked Start Quiz
       activeAttempt = await Result.findOne({ studentId, quizId, status: 'in_progress' });
       if (!activeAttempt) throw err;
+      servedQuestions = resolveServedQuestions(fullQuestions, activeAttempt);
     }
   }
 
   const remainingSeconds = Math.max(1, durationSeconds - (activeAttempt.totalActiveSeconds || 0));
 
   // Strip correctAnswer and explanation before sending to client!
-  let sanitizedQuestions = fullQuestions.map((q) => ({
+  // servedQuestions is already in the attempt's persisted (and, when enabled, shuffled) order.
+  const sanitizedQuestions = servedQuestions.map((q) => ({
     _id: q._id,
     quizId: q.quizId,
     questionText: q.questionText,
@@ -445,10 +519,6 @@ const getQuizForAttempt = asyncHandler(async (req, res) => {
       : [],
     marks: q.marks,
   }));
-
-  if (quiz.shuffleQuestions !== false) {
-    sanitizedQuestions = shuffleArray(sanitizedQuestions);
-  }
 
   res.json({
     quiz,
@@ -572,8 +642,10 @@ const submitQuiz = asyncHandler(async (req, res) => {
       ? userAnswers
       : attempt?.draftAnswers || [];
 
+  // Grade only the questions that were served for this attempt (if persisted)
+  const servedQuestions = resolveServedQuestions(fullQuestions, attempt);
   const { score, totalPossibleMarks, percentage, processedAnswers, gradingStatus } = gradeAttemptAnswers(
-    fullQuestions,
+    servedQuestions,
     finalUserAnswers
   );
 
@@ -599,6 +671,7 @@ const submitQuiz = asyncHandler(async (req, res) => {
         quizId,
         attemptNo: 1,
         status: 'submitted',
+        servedQuestionIds: servedQuestions.map((q) => q._id),
         answers: processedAnswers,
         draftAnswers: [],
         score,
