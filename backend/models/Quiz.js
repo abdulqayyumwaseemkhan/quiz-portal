@@ -72,7 +72,13 @@ const quizSchema = new mongoose.Schema({
     enum: ['mcq_only', 'qna_only', 'hybrid'],
     default: 'hybrid',
   },
-  // Number of questions of each type served per attempt (0 = serve all uploaded)
+  // When true, the counts below are enforced (0 = no questions of that type served).
+  // Legacy quizzes without this flag keep serving their whole question bank.
+  questionMixEnabled: {
+    type: Boolean,
+    default: false,
+  },
+  // Number of questions of each type served per attempt (0 = none)
   mcqCount: {
     type: Number,
     default: 0,
@@ -89,6 +95,27 @@ const quizSchema = new mongoose.Schema({
     min: 0,
   },
   codeCount: {
+    type: Number,
+    default: 0,
+    min: 0,
+  },
+  // Fixed marks per question of each type (0 = use each question's own marks)
+  mcqMarks: {
+    type: Number,
+    default: 0,
+    min: 0,
+  },
+  shortMarks: {
+    type: Number,
+    default: 0,
+    min: 0,
+  },
+  longMarks: {
+    type: Number,
+    default: 0,
+    min: 0,
+  },
+  codeMarks: {
     type: Number,
     default: 0,
     min: 0,

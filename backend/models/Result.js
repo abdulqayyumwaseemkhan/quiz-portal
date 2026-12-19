@@ -58,6 +58,11 @@ const resultSchema = new mongoose.Schema({
     enum: ['graded', 'pending_manual_grading'],
     default: 'graded',
   },
+  // Overall instructor remarks/notes for this attempt (shown with the result)
+  overallRemarks: {
+    type: String,
+    default: '',
+  },
   // Ordered list of questions served for this attempt (random selection persisted for resume & grading)
   servedQuestionIds: [{
     type: mongoose.Schema.Types.ObjectId,
@@ -75,6 +80,10 @@ const resultSchema = new mongoose.Schema({
     answer: String,
     isCorrect: Boolean,
     marksObtained: {
+      type: Number,
+      default: 0,
+    },
+    maxMarks: {
       type: Number,
       default: 0,
     },

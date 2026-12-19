@@ -36,6 +36,7 @@ function shuffleArray(arr) {
 }
 
 const QUESTION_TYPES = ['mcq', 'short', 'long', 'code'];
+const TYPE_MARK_FIELDS = { mcq: 'mcqMarks', short: 'shortMarks', long: 'longMarks', code: 'codeMarks' };
 
 function getServeCounts(quiz) {
   return {
@@ -46,18 +47,24 @@ function getServeCounts(quiz) {
   };
 }
 
+// Effective marks for a question: quiz per-type marks override when configured (> 0)
+function getEffectiveMarks(question, quiz) {
+  const type = question?.type && TYPE_MARK_FIELDS[question.type] ? question.type : 'mcq';
+  const configured = Number(quiz?.[TYPE_MARK_FIELDS[type]]) || 0;
+  return configured > 0 ? configured : (Number(question?.marks) || 1);
+}
+
 // Pick the questions served for a new attempt:
-// - If counts are configured per type, randomly sample up to that count from each type's pool.
-// - Otherwise serve the whole bank.
+// - When questionMixEnabled is true, serve exactly the configured count per type
+//   (0 = no questions of that type), randomly sampled from each type's pool.
+// - Legacy quizzes without the flag serve the whole bank.
 // - Order is shuffled when shuffleQuestions is enabled.
 function pickQuestionsForAttempt(fullQuestions, quiz) {
-  const counts = getServeCounts(quiz);
-  const hasConfiguredCounts = Object.values(counts).some((c) => c > 0);
-
-  if (!hasConfiguredCounts) {
+  if (!quiz?.questionMixEnabled) {
     return quiz?.shuffleQuestions !== false ? shuffleArray(fullQuestions) : [...fullQuestions];
   }
 
+  const counts = getServeCounts(quiz);
   const grouped = { mcq: [], short: [], long: [], code: [] };
   fullQuestions.forEach((q, index) => {
     const type = grouped[q.type] !== undefined ? q.type : 'mcq';
@@ -66,18 +73,15 @@ function pickQuestionsForAttempt(fullQuestions, quiz) {
 
   const picked = [];
   QUESTION_TYPES.forEach((type) => {
+    const requested = counts[type];
+    if (requested <= 0) return; // 0 means no questions of this type
     const pool = grouped[type];
     if (pool.length === 0) return;
-    const requested = counts[type];
-    if (requested > 0) {
-      const sampled = shuffleArray(pool).slice(0, requested);
-      if (quiz?.shuffleQuestions === false) {
-        sampled.sort((a, b) => a.index - b.index);
-      }
-      picked.push(...sampled.map((item) => item.q));
-    } else {
-      picked.push(...pool.map((item) => item.q));
+    const sampled = shuffleArray(pool).slice(0, requested);
+    if (quiz?.shuffleQuestions === false) {
+      sampled.sort((a, b) => a.index - b.index);
     }
+    picked.push(...sampled.map((item) => item.q));
   });
 
   return quiz?.shuffleQuestions !== false ? shuffleArray(picked) : picked;
@@ -110,7 +114,7 @@ async function getCachedQuizAndQuestions(quizId) {
   return bundle;
 }
 
-function gradeAttemptAnswers(fullQuestions, userAnswers = []) {
+function gradeAttemptAnswers(fullQuestions, userAnswers = [], quiz = null) {
   let score = 0;
   let totalPossibleMarks = 0;
   let hasManualGradingQuestions = false;
@@ -119,7 +123,7 @@ function gradeAttemptAnswers(fullQuestions, userAnswers = []) {
   );
 
   const processedAnswers = fullQuestions.map((q) => {
-    const marks = Number(q.marks) || 1;
+    const marks = getEffectiveMarks(q, quiz);
     totalPossibleMarks += marks;
     const userAnswerText = answerMap.get(q._id.toString()) || '';
 
@@ -145,6 +149,7 @@ function gradeAttemptAnswers(fullQuestions, userAnswers = []) {
       answer: userAnswerText,
       isCorrect,
       marksObtained,
+      maxMarks: marks,
       manuallyGraded,
     };
   });
@@ -449,7 +454,7 @@ const getQuizForAttempt = asyncHandler(async (req, res) => {
 
     if (remainingSeconds <= 0) {
       // Auto-submit expired attempt on the server (grade only the questions served for this attempt)
-      const graded = gradeAttemptAnswers(servedQuestions, activeAttempt.draftAnswers || []);
+      const graded = gradeAttemptAnswers(servedQuestions, activeAttempt.draftAnswers || [], quiz);
       activeAttempt.status = 'submitted';
       activeAttempt.answers = graded.processedAnswers;
       activeAttempt.score = graded.score;
@@ -472,7 +477,11 @@ const getQuizForAttempt = asyncHandler(async (req, res) => {
 
     const nextAttemptNo = submittedAttempts.length + 1;
     servedQuestions = pickQuestionsForAttempt(fullQuestions, quiz);
-    const servedTotalMarks = servedQuestions.reduce((sum, q) => sum + (Number(q.marks) || 1), 0);
+    if (servedQuestions.length === 0) {
+      res.status(400);
+      throw new Error('No questions are available for this quiz yet. Please contact your instructor.');
+    }
+    const servedTotalMarks = servedQuestions.reduce((sum, q) => sum + getEffectiveMarks(q, quiz), 0);
     try {
       activeAttempt = await Result.create({
         studentName: student.fullName,
@@ -517,7 +526,7 @@ const getQuizForAttempt = asyncHandler(async (req, res) => {
     options: q.type === 'mcq' && Array.isArray(q.options)
       ? (quiz.shuffleOptions !== false ? shuffleArray(q.options) : [...q.options])
       : [],
-    marks: q.marks,
+    marks: getEffectiveMarks(q, quiz),
   }));
 
   res.json({
@@ -618,7 +627,7 @@ const submitQuiz = asyncHandler(async (req, res) => {
     throw new Error('Quiz not found');
   }
 
-  const { fullQuestions } = bundle;
+  const { quiz, fullQuestions } = bundle;
 
   // Find either the specified attempt or latest attempt for this student+quiz
   let attempt = attemptId
@@ -646,7 +655,8 @@ const submitQuiz = asyncHandler(async (req, res) => {
   const servedQuestions = resolveServedQuestions(fullQuestions, attempt);
   const { score, totalPossibleMarks, percentage, processedAnswers, gradingStatus } = gradeAttemptAnswers(
     servedQuestions,
-    finalUserAnswers
+    finalUserAnswers,
+    quiz
   );
 
   if (attempt) {

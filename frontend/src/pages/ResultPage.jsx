@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import API from '../api';
-import { Trophy, CheckCircle2, XCircle, Home, FileText, Award } from 'lucide-react';
+import { Trophy, CheckCircle2, XCircle, Home, FileText, Award, Clock } from 'lucide-react';
 import StudentNavbar from '../components/StudentNavbar';
 
 const ResultPage = () => {
@@ -160,6 +160,20 @@ const ResultPage = () => {
             </Link>
           </div>
 
+          {result.overallRemarks && (
+            <div
+              className="card p-4 sm:p-5 mb-6 border-l-4"
+              style={{ borderLeftColor: 'var(--accent)' }}
+            >
+              <p className="text-xs font-bold uppercase tracking-wider text-[var(--text-secondary)] mb-1.5">
+                Instructor Remarks / Notes
+              </p>
+              <p className="text-sm text-[var(--text-primary)] whitespace-pre-wrap leading-relaxed">
+                {result.overallRemarks}
+              </p>
+            </div>
+          )}
+
           <h2 className="text-base sm:text-lg font-bold mb-4 flex items-center gap-2">
             <FileText size={18} className="text-[var(--accent)]" /> Question-by-Question Review
           </h2>
@@ -170,9 +184,12 @@ const ResultPage = () => {
                 key={idx}
                 className="card p-5 border-l-4"
                 style={{
-                  borderLeftColor: item.isCorrect
-                    ? 'var(--status-success)'
-                    : 'var(--status-danger)',
+                  borderLeftColor:
+                    item.isCorrect === true
+                      ? 'var(--status-success)'
+                      : item.isCorrect === null
+                      ? 'var(--status-warning)'
+                      : 'var(--status-danger)',
                 }}
               >
                 <div className="flex justify-between items-start gap-3 mb-3">
@@ -182,7 +199,11 @@ const ResultPage = () => {
                     </span>
                     {item.questionId?.questionText}
                   </h4>
-                  {item.isCorrect ? (
+                  {item.isCorrect === null ? (
+                    <span className="academic-badge academic-badge-warning shrink-0">
+                      <Clock size={13} /> Pending Review
+                    </span>
+                  ) : item.isCorrect ? (
                     <span className="academic-badge academic-badge-success shrink-0">
                       <CheckCircle2 size={13} /> Correct
                     </span>
@@ -236,7 +257,7 @@ const ResultPage = () => {
                     <div className="sm:col-span-2 pt-2 border-t border-[var(--border)] flex justify-between items-center text-xs">
                       <span className="text-[var(--text-secondary)]">Marks Awarded:</span>
                       <span className="font-mono font-bold text-[var(--text-primary)]">
-                        {item.marksObtained} / {item.questionId?.marks || 1}
+                        {item.marksObtained} / {item.maxMarks || item.questionId?.marks || 1}
                       </span>
                     </div>
                   )}

@@ -6,6 +6,25 @@ const cache = require('../utils/cache');
 const { getAdminScope } = require('../middleware/auth');
 
 const sanitizeQuestionCount = (value) => Math.max(0, Math.floor(Number(value) || 0));
+const sanitizeTypeMarks = (value) => {
+  const n = Number(value);
+  if (!Number.isFinite(n) || n <= 0) return 0;
+  return Math.max(0.5, n);
+};
+
+const TYPE_COUNT_FIELDS = { mcq: 'mcqCount', short: 'shortCount', long: 'longCount', code: 'codeCount' };
+const TYPE_MARK_FIELDS = { mcq: 'mcqMarks', short: 'shortMarks', long: 'longMarks', code: 'codeMarks' };
+const QUESTION_TYPE_LIST = ['mcq', 'short', 'long', 'code'];
+
+const readQuizField = (quiz, field) =>
+  typeof quiz?.get === 'function' ? quiz.get(field) : quiz?.[field];
+
+const getQuizTypeMark = (quiz, type) => {
+  const field = TYPE_MARK_FIELDS[type];
+  if (!field) return 0;
+  const configured = Number(readQuizField(quiz, field)) || 0;
+  return configured > 0 ? configured : 0;
+};
 
 const normalizeQuestionType = (rawType, hasOptions, hasCodeMeta) => {
   const t = String(rawType || '').trim().toLowerCase();
@@ -29,45 +48,55 @@ const normalizeCodeLanguage = (rawLang) => {
 };
 
 async function syncQuizTotalMarks(quizId) {
-  const quiz = await Quiz.findById(quizId).select('mcqCount shortCount longCount codeCount').lean();
+  const quiz = await Quiz.findById(quizId)
+    .select('questionMixEnabled mcqCount shortCount longCount codeCount mcqMarks shortMarks longMarks codeMarks')
+    .lean();
   const questions = await Question.find({ quizId }).select('type marks').lean();
   if (!quiz) return;
 
-  const counts = {
-    mcq: Number(quiz.mcqCount) || 0,
-    short: Number(quiz.shortCount) || 0,
-    long: Number(quiz.longCount) || 0,
-    code: Number(quiz.codeCount) || 0,
-  };
-  const hasSelection = Object.values(counts).some((c) => c > 0);
+  const questionsWithType = questions.map((q) => ({
+    type: q.type && TYPE_COUNT_FIELDS[q.type] ? q.type : 'mcq',
+    marks: Number(q.marks) || 1,
+  }));
 
   let total = 0;
-  if (!hasSelection) {
-    total = questions.reduce((sum, q) => sum + (Number(q.marks) || 1), 0);
-  } else {
-    const groups = { mcq: [], short: [], long: [], code: [] };
-    questions.forEach((q) => {
-      const t = groups[q.type] !== undefined ? q.type : 'mcq';
-      groups[t].push(Number(q.marks) || 1);
-    });
-    Object.entries(groups).forEach(([type, marksArr]) => {
-      if (marksArr.length === 0) return;
-      const sum = marksArr.reduce((a, b) => a + b, 0);
-      const requested = counts[type];
-      if (requested > 0) {
-        // Expected marks for the count served; exact sum if pool is fully served
-        total += marksArr.length <= requested ? sum : (sum / marksArr.length) * requested;
+  if (quiz.questionMixEnabled) {
+    QUESTION_TYPE_LIST.forEach((type) => {
+      const requested = Math.max(0, Math.floor(Number(quiz[TYPE_COUNT_FIELDS[type]]) || 0));
+      if (requested <= 0) return; // 0 = no questions of this type served
+      const pool = questionsWithType.filter((q) => q.type === type).map((q) => q.marks);
+      if (pool.length === 0) return;
+      const configuredMark = getQuizTypeMark(quiz, type);
+      const served = Math.min(requested, pool.length);
+      if (configuredMark > 0) {
+        total += served * configuredMark;
+      } else if (pool.length <= requested) {
+        total += pool.reduce((a, b) => a + b, 0);
       } else {
-        total += sum;
+        const sum = pool.reduce((a, b) => a + b, 0);
+        total += (sum / pool.length) * requested;
       }
     });
     total = Number(total.toFixed(2));
+  } else {
+    total = questionsWithType.reduce((sum, q) => {
+      const configuredMark = getQuizTypeMark(quiz, q.type);
+      return sum + (configuredMark > 0 ? configuredMark : q.marks);
+    }, 0);
   }
 
-  if (total > 0) {
-    await Quiz.updateOne({ _id: quizId }, { $set: { totalMarks: total } });
-  }
+  await Quiz.updateOne({ _id: quizId }, { $set: { totalMarks: total } });
   cache.invalidate(`quiz:${quizId}`);
+}
+
+// Apply configured per-type marks to all existing questions of that type
+async function syncQuizTypeMarks(quizId, quiz) {
+  for (const type of QUESTION_TYPE_LIST) {
+    const mark = getQuizTypeMark(quiz, type);
+    if (mark > 0) {
+      await Question.updateMany({ quizId, type }, { $set: { marks: mark } });
+    }
+  }
 }
 
 // --- Quiz Controllers ---
@@ -93,6 +122,10 @@ const createQuiz = asyncHandler(async (req, res) => {
     shortCount,
     longCount,
     codeCount,
+    mcqMarks,
+    shortMarks,
+    longMarks,
+    codeMarks,
   } = req.body;
 
   const quiz = await Quiz.create({
@@ -111,10 +144,15 @@ const createQuiz = asyncHandler(async (req, res) => {
     resultsReleased: Boolean(resultsReleased),
     quizType: quizType || 'quiz',
     format: format || 'hybrid',
+    questionMixEnabled: true,
     mcqCount: sanitizeQuestionCount(mcqCount),
     shortCount: sanitizeQuestionCount(shortCount),
     longCount: sanitizeQuestionCount(longCount),
     codeCount: sanitizeQuestionCount(codeCount),
+    mcqMarks: sanitizeTypeMarks(mcqMarks),
+    shortMarks: sanitizeTypeMarks(shortMarks),
+    longMarks: sanitizeTypeMarks(longMarks),
+    codeMarks: sanitizeTypeMarks(codeMarks),
     createdBy: req.admin._id,
   });
 
@@ -195,6 +233,7 @@ const updateQuiz = asyncHandler(async (req, res) => {
   if (req.body.quizType !== undefined) quiz.quizType = req.body.quizType;
   if (req.body.format !== undefined) quiz.format = req.body.format;
   let countsChanged = false;
+  let marksChanged = false;
   if (req.body.hasOwnProperty('mcqCount')) {
     quiz.mcqCount = sanitizeQuestionCount(req.body.mcqCount);
     countsChanged = true;
@@ -211,10 +250,30 @@ const updateQuiz = asyncHandler(async (req, res) => {
     quiz.codeCount = sanitizeQuestionCount(req.body.codeCount);
     countsChanged = true;
   }
+  if (req.body.hasOwnProperty('mcqMarks')) {
+    quiz.mcqMarks = sanitizeTypeMarks(req.body.mcqMarks);
+    marksChanged = true;
+  }
+  if (req.body.hasOwnProperty('shortMarks')) {
+    quiz.shortMarks = sanitizeTypeMarks(req.body.shortMarks);
+    marksChanged = true;
+  }
+  if (req.body.hasOwnProperty('longMarks')) {
+    quiz.longMarks = sanitizeTypeMarks(req.body.longMarks);
+    marksChanged = true;
+  }
+  if (req.body.hasOwnProperty('codeMarks')) {
+    quiz.codeMarks = sanitizeTypeMarks(req.body.codeMarks);
+    marksChanged = true;
+  }
+  if (countsChanged || marksChanged) {
+    quiz.questionMixEnabled = true;
+  }
 
   let updatedQuiz = await quiz.save();
   cache.invalidate(`quiz:${quiz._id}`);
-  if (countsChanged) {
+  if (countsChanged || marksChanged) {
+    if (marksChanged) await syncQuizTypeMarks(quiz._id, quiz);
     await syncQuizTotalMarks(quiz._id);
     updatedQuiz = await Quiz.findById(quiz._id);
   }
@@ -247,10 +306,15 @@ const duplicateQuiz = asyncHandler(async (req, res) => {
     resultsReleased: false,
     quizType: original.quizType || 'quiz',
     format: original.format || 'hybrid',
+    questionMixEnabled: Boolean(original.questionMixEnabled),
     mcqCount: original.mcqCount || 0,
     shortCount: original.shortCount || 0,
     longCount: original.longCount || 0,
     codeCount: original.codeCount || 0,
+    mcqMarks: original.mcqMarks || 0,
+    shortMarks: original.shortMarks || 0,
+    longMarks: original.longMarks || 0,
+    codeMarks: original.codeMarks || 0,
     createdBy: req.admin._id,
   });
 
@@ -312,6 +376,8 @@ const addQuestion = asyncHandler(async (req, res) => {
     explanation = '',
   } = req.body;
   const cleanOptions = Array.isArray(options) ? options.map((o) => String(o || '').trim()).filter(Boolean) : [];
+  const configuredTypeMark = getQuizTypeMark(quiz, type);
+  const finalMarks = configuredTypeMark > 0 ? configuredTypeMark : Math.max(0.5, Number(marks) || 1);
 
   const question = await Question.create({
     quizId: req.params.quizId,
@@ -321,7 +387,7 @@ const addQuestion = asyncHandler(async (req, res) => {
     starterCode: String(starterCode || ''),
     options: type === 'mcq' ? cleanOptions : [],
     correctAnswer: String(correctAnswer || '').trim(),
-    marks: Math.max(0.5, Number(marks) || 1),
+    marks: finalMarks,
     explanation: String(explanation || '').trim(),
   });
 
@@ -357,7 +423,8 @@ const bulkAddQuestions = asyncHandler(async (req, res) => {
     const starterCode = String(raw.starterCode ?? raw.starter_code ?? '');
     const hasCodeMeta = Boolean(starterCode.trim() || String(raw.codeLanguage ?? raw.language ?? '').trim());
     const type = normalizeQuestionType(raw.type, rawOptions.length > 0, hasCodeMeta);
-    const marks = Math.max(0.5, Number(raw.marks) || 1);
+    const configuredTypeMark = type ? getQuizTypeMark(quiz, type) : 0;
+    const marks = configuredTypeMark > 0 ? configuredTypeMark : Math.max(0.5, Number(raw.marks) || 1);
     const explanation = String(raw.explanation || '').trim();
 
     if (!questionText) {
@@ -562,7 +629,7 @@ const getAllResults = asyncHandler(async (req, res) => {
 const getResultDetails = asyncHandler(async (req, res) => {
   const { id } = req.params;
   const result = await Result.findById(id)
-    .populate('quizId', 'title description duration totalMarks quizType format')
+    .populate('quizId', 'title description duration totalMarks quizType format resultsReleased')
     .populate('answers.questionId', 'questionText type codeLanguage starterCode options correctAnswer marks explanation')
     .lean();
 
@@ -584,7 +651,7 @@ const getResultDetails = asyncHandler(async (req, res) => {
 
 const gradeResultAnswers = asyncHandler(async (req, res) => {
   const { id } = req.params;
-  const { gradedAnswers } = req.body; // array of { questionId, marksObtained, teacherRemarks }
+  const { gradedAnswers, overallRemarks } = req.body; // gradedAnswers: array of { questionId, marksObtained, teacherRemarks }
 
   const result = await Result.findById(id).populate('answers.questionId');
   if (!result) {
@@ -613,7 +680,8 @@ const gradeResultAnswers = asyncHandler(async (req, res) => {
   result.answers.forEach((ans) => {
     const qDoc = ans.questionId;
     const qId = qDoc?._id?.toString() || ans.questionId?.toString();
-    const maxMarks = qDoc?.marks || 1;
+    const maxMarks = Number(ans.maxMarks) || Number(qDoc?.marks) || 1;
+    if (!ans.maxMarks) ans.maxMarks = maxMarks;
 
     if (gradeMap.has(qId)) {
       const g = gradeMap.get(qId);
@@ -626,6 +694,10 @@ const gradeResultAnswers = asyncHandler(async (req, res) => {
     totalScore += ans.marksObtained || 0;
   });
 
+  if (overallRemarks !== undefined) {
+    result.overallRemarks = String(overallRemarks || '').trim();
+  }
+
   result.score = Number(totalScore.toFixed(2));
   result.percentage = result.totalPossibleMarks > 0
     ? Number(((result.score / result.totalPossibleMarks) * 100).toFixed(2))
@@ -634,7 +706,7 @@ const gradeResultAnswers = asyncHandler(async (req, res) => {
   await result.save();
 
   const populated = await Result.findById(id)
-    .populate('quizId', 'title description duration totalMarks quizType format')
+    .populate('quizId', 'title description duration totalMarks quizType format resultsReleased')
     .populate('answers.questionId', 'questionText type codeLanguage starterCode options correctAnswer marks explanation')
     .lean();
 

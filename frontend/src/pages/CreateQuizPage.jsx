@@ -28,6 +28,10 @@ const CreateQuizPage = () => {
     shortCount: 0,
     longCount: 0,
     codeCount: 0,
+    mcqMarks: 0,
+    shortMarks: 0,
+    longMarks: 0,
+    codeMarks: 0,
   });
   const [meta, setMeta] = useState({ campuses: [], batches: [] });
   const [loading, setLoading] = useState(false);
@@ -218,30 +222,57 @@ const CreateQuizPage = () => {
           <div className="p-4 rounded-xl bg-[var(--bg-muted)] border border-[var(--border)] space-y-4">
             <div>
               <div className="text-xs font-semibold uppercase tracking-wider text-[var(--text-secondary)]">
-                Questions Served Per Attempt
+                Question Mix &amp; Marks Per Attempt
               </div>
               <p className="text-[11px] text-[var(--text-secondary)] mt-1">
-                Set how many questions of each type each student gets (e.g. 10 MCQs, 2 Short, 1 Practical). Leave 0 to serve every uploaded question. If the question bank has more than the required number, a random selection is served and shuffled for every attempt.
+                Set exactly how many questions of each type each student gets — 0 means that type will not appear in the quiz. Example: 10 MCQs, 2 Short, 1 Practical. If you upload more questions than required, a random shuffled subset is served to each student. Marks per question: 0 uses the marks entered with each question (template/manual), or set a fixed mark for every question of that type.
               </p>
             </div>
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            <div className="space-y-2.5">
+              <div className="hidden sm:grid sm:grid-cols-[1fr_180px_200px] gap-3 text-[11px] font-semibold uppercase text-[var(--text-secondary)] px-1">
+                <span>Question Type</span>
+                <span>Questions per Attempt</span>
+                <span>Marks Each (0 = Auto)</span>
+              </div>
               {[
-                { key: 'mcqCount', label: 'MCQs' },
-                { key: 'shortCount', label: 'Short Q&A' },
-                { key: 'longCount', label: 'Long Theory' },
-                { key: 'codeCount', label: 'Practical / Code' },
-              ].map(({ key, label }) => (
-                <div key={key}>
-                  <label className="block text-xs font-medium text-[var(--text-secondary)] mb-1">
-                    {label}
-                  </label>
-                  <input
-                    type="number"
-                    min={0}
-                    className="input-field"
-                    value={formData[key]}
-                    onChange={(e) => setFormData({ ...formData, [key]: Math.max(0, Number(e.target.value) || 0) })}
-                  />
+                { countKey: 'mcqCount', marksKey: 'mcqMarks', label: 'MCQ' },
+                { countKey: 'shortCount', marksKey: 'shortMarks', label: 'Short Q&A' },
+                { countKey: 'longCount', marksKey: 'longMarks', label: 'Long Theory' },
+                { countKey: 'codeCount', marksKey: 'codeMarks', label: 'Practical / Code' },
+              ].map(({ countKey, marksKey, label }) => (
+                <div key={countKey} className="grid grid-cols-2 sm:grid-cols-[1fr_180px_200px] gap-2 sm:gap-3 items-center p-2.5 rounded-lg bg-[var(--bg-surface)] border border-[var(--border)]">
+                  <span className="text-sm font-medium text-[var(--text-primary)] col-span-2 sm:col-span-1">{label}</span>
+                  <div>
+                    <label className="block sm:hidden text-[10px] font-semibold uppercase text-[var(--text-secondary)] mb-1">
+                      Questions
+                    </label>
+                    <input
+                      type="number"
+                      min={0}
+                      className="input-field py-2"
+                      title="0 = no questions of this type"
+                      value={formData[countKey]}
+                      onChange={(e) =>
+                        setFormData({ ...formData, [countKey]: Math.max(0, Math.floor(Number(e.target.value) || 0)) })
+                      }
+                    />
+                  </div>
+                  <div>
+                    <label className="block sm:hidden text-[10px] font-semibold uppercase text-[var(--text-secondary)] mb-1">
+                      Marks each
+                    </label>
+                    <input
+                      type="number"
+                      min={0}
+                      step="0.5"
+                      className="input-field py-2"
+                      title="0 = use each question's own marks"
+                      value={formData[marksKey]}
+                      onChange={(e) =>
+                        setFormData({ ...formData, [marksKey]: Math.max(0, Number(e.target.value) || 0) })
+                      }
+                    />
+                  </div>
                 </div>
               ))}
             </div>

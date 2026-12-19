@@ -37,6 +37,13 @@ const CODE_LANGUAGE_LABELS = {
   javascript: 'JavaScript',
 };
 
+const QUIZ_TYPE_MARK_KEYS = {
+  mcq: 'mcqMarks',
+  short: 'shortMarks',
+  long: 'longMarks',
+  code: 'codeMarks',
+};
+
 const TEMPLATE_HEADERS = [
   'Type',
   'Question',
@@ -379,13 +386,15 @@ const ManageQuestionsPage = () => {
     XLSX.utils.book_append_sheet(wb, ws, 'Questions');
 
     const requiredMix = [
-      ['MCQs', quiz?.mcqCount],
-      ['Short Q&A', quiz?.shortCount],
-      ['Long Theory', quiz?.longCount],
-      ['Practical / Code', quiz?.codeCount],
+      ['MCQs', quiz?.mcqCount, quiz?.mcqMarks],
+      ['Short Q&A', quiz?.shortCount, quiz?.shortMarks],
+      ['Long Theory', quiz?.longCount, quiz?.longMarks],
+      ['Practical / Code', quiz?.codeCount, quiz?.codeMarks],
     ]
       .filter(([, count]) => Number(count) > 0)
-      .map(([label, count]) => `${count} ${label}`);
+      .map(([label, count, marks]) =>
+        Number(marks) > 0 ? `${count} ${label} (${marks} marks each)` : `${count} ${label} (own marks)`
+      );
 
     const instructionRows = [
       ['How to fill this quiz question template'],
@@ -396,10 +405,11 @@ const ManageQuestionsPage = () => {
       ['5. Practical / Code rows: set Language to html_css, react or javascript and paste boilerplate in "Starter Code" (optional).'],
       ['6. Sample rows are examples — overwrite them or delete them before uploading.'],
       ['7. Blank rows are ignored automatically.'],
+      ['8. Marks follow the quiz setting "Marks Each" per question type. The Marks column below is used only when that quiz setting is 0 (Auto).'],
       [],
       requiredMix.length > 0
-        ? [`Required mix per attempt for this quiz: ${requiredMix.join(', ')}. You may upload more questions than required — each student gets a random shuffled subset.`]
-        : ['No fixed per-attempt mix is set for this quiz — every uploaded question will be served.'],
+        ? [`Required mix per attempt for this quiz: ${requiredMix.join(', ')}. You may upload more questions than required — each student gets a random shuffled subset of exactly these counts (types set to 0 are excluded).`]
+        : ['No fixed counts are set for this quiz (all counts are 0) — use Edit Quiz to set how many MCQs / Short / Long / Practical questions each student should receive.'],
     ];
     const instructions = XLSX.utils.aoa_to_sheet(instructionRows);
     instructions['!cols'] = [{ wch: 120 }];
@@ -452,7 +462,6 @@ const ManageQuestionsPage = () => {
       const typeRaw = colMap.type ? String(row[colMap.type] ?? '').trim() : '';
       const rawCorrect = colMap.correctOption ? String(row[colMap.correctOption] ?? '').trim() : '';
       const marksRaw = colMap.marks ? row[colMap.marks] : '';
-      const marks = Math.max(0.5, Number(marksRaw) || 1);
       const explanation = colMap.explanation ? String(row[colMap.explanation] ?? '').trim() : '';
       const languageRaw = colMap.language ? String(row[colMap.language] ?? '').trim() : '';
       const starterCode = colMap.starterCode ? String(row[colMap.starterCode] ?? '') : '';
@@ -482,6 +491,11 @@ const ManageQuestionsPage = () => {
       }
 
       if (!questionText) issues.push('Missing question text');
+
+      // Configured quiz marks per type override the template Marks column
+      const marksField = QUIZ_TYPE_MARK_KEYS[type];
+      const configuredMark = marksField ? Number(quiz?.[marksField]) || 0 : 0;
+      const marks = configuredMark > 0 ? configuredMark : Math.max(0.5, Number(marksRaw) || 1);
 
       let resolvedCorrect = '';
       let codeLanguage = 'html_css';
@@ -525,7 +539,7 @@ const ManageQuestionsPage = () => {
     });
 
     return rows;
-  }, [rawRows, colMap, questions]);
+  }, [rawRows, colMap, questions, quiz]);
 
   const validPreviewQuestions = useMemo(
     () => previewQuestions.filter((q) => q.isValid),
@@ -577,10 +591,10 @@ const ManageQuestionsPage = () => {
   const requiredMix = useMemo(() => {
     if (!quiz) return [];
     return [
-      { type: 'mcq', label: 'MCQ', count: Number(quiz.mcqCount) || 0 },
-      { type: 'short', label: 'Short', count: Number(quiz.shortCount) || 0 },
-      { type: 'long', label: 'Long', count: Number(quiz.longCount) || 0 },
-      { type: 'code', label: 'Practical', count: Number(quiz.codeCount) || 0 },
+      { type: 'mcq', label: 'MCQ', count: Number(quiz.mcqCount) || 0, marks: Number(quiz.mcqMarks) || 0 },
+      { type: 'short', label: 'Short', count: Number(quiz.shortCount) || 0, marks: Number(quiz.shortMarks) || 0 },
+      { type: 'long', label: 'Long', count: Number(quiz.longCount) || 0, marks: Number(quiz.longMarks) || 0 },
+      { type: 'code', label: 'Practical', count: Number(quiz.codeCount) || 0, marks: Number(quiz.codeMarks) || 0 },
     ].filter((item) => item.count > 0);
   }, [quiz]);
 
@@ -617,11 +631,12 @@ const ManageQuestionsPage = () => {
               <p className="text-xs text-[var(--accent)] mt-1.5 font-medium">
                 Serving per attempt:{' '}
                 {requiredMix
-                  .map(({ type, label, count }) => {
+                  .map(({ type, label, count, marks }) => {
                     const available = typeCounts[type] || 0;
+                    const marksNote = marks > 0 ? ` × ${marks} mark${marks === 1 ? '' : 's'} each` : '';
                     return available < count
-                      ? `${count} ${label} (only ${available} in bank)`
-                      : `${count} ${label}`;
+                      ? `${count} ${label}${marksNote} (only ${available} in bank)`
+                      : `${count} ${label}${marksNote}`;
                   })
                   .join(', ')}{' '}
                 — randomly picked &amp; shuffled from the bank
