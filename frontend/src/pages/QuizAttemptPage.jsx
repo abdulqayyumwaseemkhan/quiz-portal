@@ -19,76 +19,9 @@ import {
   Eye,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
+import CodePreviewFrame from '../components/CodePreviewFrame';
 
 const QuizCodeEditor = React.lazy(() => import('../components/QuizCodeEditor'));
-
-function buildPreviewDocument(code, lang) {
-  if (lang === 'react') {
-    const cleanedReactCode = String(code || '')
-      .replace(/^\s*import\s+[^;\n]+;?\s*$/gm, '')
-      .replace(/^\s*export\s+default\s+/gm, '')
-      .replace(/^\s*export\s+/gm, '');
-    return `<!DOCTYPE html>
-<html>
-  <head>
-    <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
-    <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
-    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
-    <script src="https://cdn.tailwindcss.com"></script>
-    <style>body { font-family: sans-serif; padding: 12px; margin: 0; background: #fff; color: #111; }</style>
-  </head>
-  <body>
-    <div id="root"></div>
-    <script type="text/babel">
-      try {
-        ${cleanedReactCode}
-        if (typeof App !== 'undefined') {
-          ReactDOM.createRoot(document.getElementById('root')).render(<App />);
-        }
-      } catch(e) {
-        document.getElementById('root').innerHTML = '<div style="color:red;font-family:monospace;padding:10px;">Runtime Error: ' + e.message + '</div>';
-      }
-    </script>
-  </body>
-</html>`;
-  }
-  if (lang === 'javascript') {
-    return `<!DOCTYPE html>
-<html>
-  <head>
-    <meta charset="utf-8" />
-    <style>body { font-family: monospace; padding: 12px; margin: 0; background: #0f172a; color: #4ade80; white-space: pre-wrap; font-size: 13px; line-height: 1.5; }</style>
-  </head>
-  <body>
-    <div id="log"></div>
-    <script>
-      const logEl = document.getElementById('log');
-      const log = (...args) => { logEl.innerText += args.join(' ') + '\\n'; };
-      console.log = log;
-      console.error = (...args) => { logEl.innerHTML += '<span style="color:#f87171;">' + args.join(' ') + '</span>\\n'; };
-      try {
-        ${code || ''}
-      } catch(e) {
-        console.error('Error: ' + e.message);
-      }
-    </script>
-  </body>
-</html>`;
-  }
-  return `<!DOCTYPE html>
-<html>
-  <head>
-    <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <style>body { font-family: sans-serif; margin: 0; padding: 12px; box-sizing: border-box; }</style>
-  </head>
-  <body>
-    ${code || ''}
-  </body>
-</html>`;
-}
 
 const QuizAttemptPage = () => {
   const { quizId } = useParams();
@@ -638,9 +571,9 @@ const QuizAttemptPage = () => {
                 </div>
 
                 {/* Editor & Live Preview Panes */}
-                <div className="flex-1 min-h-0 flex flex-col sm:flex-row overflow-hidden">
+                <div className="flex-1 min-h-0 flex flex-col sm:flex-row overflow-y-auto sm:overflow-hidden">
                   {(codeViewMode === 'split' || codeViewMode === 'editor') && (
-                    <div className="flex-1 min-h-0 min-w-0 flex flex-col overflow-hidden">
+                    <div className="flex-1 min-h-[280px] sm:min-h-0 min-w-0 flex flex-col overflow-hidden">
                       <React.Suspense
                         fallback={
                           <div className="flex-1 flex flex-col items-center justify-center gap-3 text-[var(--text-secondary)] bg-[var(--bg-muted)]">
@@ -661,7 +594,7 @@ const QuizAttemptPage = () => {
                   )}
 
                   {(codeViewMode === 'split' || codeViewMode === 'preview') && (
-                    <div className="flex-1 min-h-0 min-w-0 flex flex-col overflow-hidden border-t sm:border-t-0 sm:border-l border-[var(--border)] bg-[var(--bg-surface)]">
+                    <div className="flex-1 min-h-[260px] sm:min-h-0 min-w-0 flex flex-col overflow-hidden border-t sm:border-t-0 sm:border-l border-[var(--border)] bg-[var(--bg-surface)]">
                       <div className="px-3 py-2 border-b border-[var(--border)] bg-[var(--bg-muted)] flex items-center justify-between gap-2 shrink-0">
                         <div className="flex items-center gap-2">
                           <div className="flex gap-1">
@@ -675,11 +608,11 @@ const QuizAttemptPage = () => {
                         </div>
                         <span className="text-[10px] text-[var(--text-muted)]">Sandboxed Runtime</span>
                       </div>
-                      <iframe
+                      <CodePreviewFrame
+                        code={selectedAnswer}
+                        language={currentQuestion.codeLanguage}
                         title="Live Preview"
-                        srcDoc={buildPreviewDocument(selectedAnswer, currentQuestion.codeLanguage)}
-                        sandbox="allow-scripts"
-                        className="flex-1 w-full min-h-0 border-0 bg-white"
+                        className="flex-1 w-full min-h-[200px]"
                       />
                     </div>
                   )}
@@ -1055,11 +988,11 @@ const QuizAttemptPage = () => {
                     </div>
                     <span className="text-[10px]">Sandboxed Runtime</span>
                   </div>
-                  <iframe
+                  <CodePreviewFrame
+                    code={selectedAnswer}
+                    language={currentQuestion.codeLanguage}
                     title="Live Preview"
-                    srcDoc={buildPreviewDocument(selectedAnswer, currentQuestion.codeLanguage)}
-                    sandbox="allow-scripts"
-                    className="w-full h-[340px] sm:h-[380px] border-0 bg-white"
+                    className="w-full h-[340px] sm:h-[380px]"
                   />
                 </div>
               )}

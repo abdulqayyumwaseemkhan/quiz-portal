@@ -27,70 +27,7 @@ import {
 import toast from 'react-hot-toast';
 import { broadcastLiveUpdate, useLiveRefresh } from '../utils/liveSync';
 import { clientCache } from '../utils/clientCache';
-
-function buildPreviewDocument(code, lang) {
-  if (lang === 'react') {
-    return `<!DOCTYPE html>
-<html>
-  <head>
-    <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
-    <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
-    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
-    <script src="https://cdn.tailwindcss.com"></script>
-    <style>body { font-family: sans-serif; padding: 12px; margin: 0; background: #fff; color: #111; }</style>
-  </head>
-  <body>
-    <div id="root"></div>
-    <script type="text/babel">
-      try {
-        ${code || ''}
-        if (typeof App !== 'undefined') {
-          ReactDOM.createRoot(document.getElementById('root')).render(<App />);
-        }
-      } catch(e) {
-        document.getElementById('root').innerHTML = '<div style="color:red;font-family:monospace;padding:10px;">Runtime Error: ' + e.message + '</div>';
-      }
-    </script>
-  </body>
-</html>`;
-  }
-  if (lang === 'javascript') {
-    return `<!DOCTYPE html>
-<html>
-  <head>
-    <meta charset="utf-8" />
-    <style>body { font-family: monospace; padding: 12px; margin: 0; background: #0f172a; color: #4ade80; white-space: pre-wrap; font-size: 13px; line-height: 1.5; }</style>
-  </head>
-  <body>
-    <div id="log"></div>
-    <script>
-      const logEl = document.getElementById('log');
-      const log = (...args) => { logEl.innerText += args.join(' ') + '\\n'; };
-      console.log = log;
-      console.error = (...args) => { logEl.innerHTML += '<span style="color:#f87171;">' + args.join(' ') + '</span>\\n'; };
-      try {
-        ${code || ''}
-      } catch(e) {
-        console.error('Error: ' + e.message);
-      }
-    </script>
-  </body>
-</html>`;
-  }
-  return `<!DOCTYPE html>
-<html>
-  <head>
-    <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <style>body { font-family: sans-serif; margin: 0; padding: 12px; box-sizing: border-box; }</style>
-  </head>
-  <body>
-    ${code || ''}
-  </body>
-</html>`;
-}
+import CodePreviewFrame from '../components/CodePreviewFrame';
 
 function questionTypeLabel(q) {
   if (q?.type === 'code') {
@@ -600,11 +537,12 @@ const AdminResultsPage = () => {
                                 </div>
                                 <span>Live Evaluator Preview (Isolated Sandbox)</span>
                               </div>
-                              <iframe
+                              <CodePreviewFrame
+                                code={ans.answer || ''}
+                                language={q.codeLanguage}
                                 title={`Preview-${idx}`}
-                                srcDoc={buildPreviewDocument(ans.answer, q.codeLanguage)}
-                                sandbox="allow-scripts"
-                                className="w-full h-64 border-0"
+                                debounceMs={0}
+                                className="w-full h-64"
                               />
                             </div>
                           )}
