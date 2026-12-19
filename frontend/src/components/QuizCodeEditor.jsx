@@ -31,6 +31,7 @@ export default function QuizCodeEditor({
   onChange,
   language = 'html_css',
   questionId = 'question',
+  fillHeight = false,
 }) {
   const { theme } = useTheme();
   const monacoTheme = theme === 'dark' ? 'vs-dark' : 'vs';
@@ -75,8 +76,12 @@ export default function QuizCodeEditor({
   };
 
   return (
-    <div className="rounded-xl border border-[var(--border)] bg-[var(--bg-surface)] overflow-hidden shadow-sm">
-      <div className="px-3 py-2 bg-[var(--bg-muted)] border-b border-[var(--border)] flex flex-wrap items-center justify-between gap-2">
+    <div
+      className={`bg-[var(--bg-surface)] overflow-hidden ${
+        fillHeight ? 'h-full w-full flex flex-col rounded-none border-0' : 'rounded-xl border border-[var(--border)] shadow-sm'
+      }`}
+    >
+      <div className="px-3 py-2 bg-[var(--bg-muted)] border-b border-[var(--border)] flex flex-wrap items-center justify-between gap-2 shrink-0">
         <div className="flex items-center gap-2 min-w-0">
           <span className="flex gap-1 shrink-0">
             <span className="w-2.5 h-2.5 rounded-full bg-rose-400/80" />
@@ -92,7 +97,7 @@ export default function QuizCodeEditor({
         </span>
       </div>
 
-      <div className="h-[340px] sm:h-[380px] w-full">
+      <div className={fillHeight ? 'flex-1 min-h-0 w-full' : 'h-[340px] sm:h-[380px] w-full'}>
         <Editor
           height="100%"
           theme={monacoTheme}

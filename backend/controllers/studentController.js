@@ -523,8 +523,9 @@ const getQuizForAttempt = asyncHandler(async (req, res) => {
     type: q.type || 'mcq',
     codeLanguage: q.codeLanguage || 'html_css',
     starterCode: q.starterCode || '',
+    // Always shuffle MCQ options per attempt so the correct option position varies for every student
     options: q.type === 'mcq' && Array.isArray(q.options)
-      ? (quiz.shuffleOptions !== false ? shuffleArray(q.options) : [...q.options])
+      ? (q.options.length > 1 ? shuffleArray(q.options) : [...q.options])
       : [],
     marks: getEffectiveMarks(q, quiz),
   }));

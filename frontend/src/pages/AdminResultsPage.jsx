@@ -207,6 +207,8 @@ const AdminResultsPage = () => {
       const initialTabs = {};
       (data.answers || []).forEach((a) => {
         const qId = a.questionId?._id || a.questionId;
+        // MCQs are auto-graded against the stored correct option — no manual marks needed
+        if ((a.questionId?.type || 'mcq') === 'mcq') return;
         const maxMarks = Number(a.maxMarks) || Number(a.questionId?.marks) || 1;
         initialMap[qId] = {
           marksObtained: a.marksObtained ?? (a.isCorrect ? maxMarks : 0),
@@ -694,78 +696,87 @@ const AdminResultsPage = () => {
                   />
                 </div>
 
-                {/* Per-question Marks & Remarks */}
+                {/* Per-question Marks & Remarks (MCQs auto-graded, manual only for subjective/practical) */}
                 <div className="space-y-2.5">
                   <div className="text-xs font-bold uppercase tracking-wider text-[var(--text-secondary)]">
                     Per-Question Marks &amp; Remarks
                   </div>
-                  {(gradingResult.answers || []).map((ans, idx) => {
-                    const q = ans.questionId || {};
-                    const qId = q._id || ans.questionId;
-                    const maxMarks = Number(ans.maxMarks) || Number(q.marks) || 1;
-                    const gradeVal = gradeAnswers[qId] || { marksObtained: 0, teacherRemarks: '' };
-                    const isObjective = (q.type || 'mcq') === 'mcq';
-                    return (
-                      <div
-                        key={qId}
-                        className="p-3 rounded-xl border border-[var(--border)] bg-[var(--bg-primary)] space-y-2"
-                      >
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="text-xs font-semibold text-[var(--text-primary)]">
-                            Q{idx + 1} ·{' '}
-                            {isObjective
-                              ? 'MCQ'
-                              : q.type === 'code'
-                              ? 'Practical / Code'
-                              : q.type === 'long'
-                              ? 'Long Theory'
-                              : 'Short Q&A'}
-                          </span>
-                          {isObjective && (
-                            <span className="text-[10px] px-1.5 py-0.5 rounded bg-blue-500/10 text-blue-600 font-semibold">
-                              Auto MCQ
-                            </span>
-                          )}
-                        </div>
-                        <div className="text-[11px] text-[var(--text-secondary)] line-clamp-2" title={q.questionText}>
-                          {q.questionText}
-                        </div>
-                        <div className="flex items-center gap-2">
-                          <label className="text-[10px] font-semibold uppercase text-[var(--text-secondary)] shrink-0">
-                            Marks
-                          </label>
-                          <input
-                            type="number"
-                            min={0}
-                            max={maxMarks}
-                            step="0.5"
-                            value={gradeVal.marksObtained}
-                            onChange={(e) => {
-                              const val = Math.min(maxMarks, Math.max(0, Number(e.target.value) || 0));
-                              setGradeAnswers((prev) => ({
-                                ...prev,
-                                [qId]: { ...gradeVal, marksObtained: val },
-                              }));
-                            }}
-                            className="input-field py-1.5 text-sm font-bold font-mono w-24"
-                          />
-                          <span className="text-[11px] text-[var(--text-muted)]">/ {maxMarks}</span>
-                        </div>
-                        <input
-                          type="text"
-                          placeholder={isObjective ? 'Optional remark...' : 'Remarks / notes for this answer...'}
-                          value={gradeVal.teacherRemarks}
-                          onChange={(e) => {
-                            setGradeAnswers((prev) => ({
-                              ...prev,
-                              [qId]: { ...gradeVal, teacherRemarks: e.target.value },
-                            }));
-                          }}
-                          className="input-field py-1.5 text-xs"
-                        />
-                      </div>
-                    );
-                  })}
+                  {(gradingResult.answers || []).some((a) => (a.questionId?.type || 'mcq') !== 'mcq') ? (
+                    <>
+                      <p className="text-[11px] text-[var(--text-secondary)] leading-relaxed">
+                        MCQs are auto-graded using the stored correct option — no manual checking needed. Enter marks &amp;
+                        remarks only for Short, Long and Practical answers below.
+                      </p>
+                      {(gradingResult.answers || []).map((ans, idx) => {
+                        const q = ans.questionId || {};
+                        if ((q.type || 'mcq') === 'mcq') return null;
+                        const qId = q._id || ans.questionId;
+                        const maxMarks = Number(ans.maxMarks) || Number(q.marks) || 1;
+                        const gradeVal = gradeAnswers[qId] || { marksObtained: 0, teacherRemarks: '' };
+                        return (
+                          <div
+                            key={qId}
+                            className="p-3 rounded-xl border border-[var(--border)] bg-[var(--bg-primary)] space-y-2"
+                          >
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="text-xs font-semibold text-[var(--text-primary)]">
+                                Q{idx + 1} ·{' '}
+                                {q.type === 'code'
+                                  ? 'Practical / Code'
+                                  : q.type === 'long'
+                                  ? 'Long Theory'
+                                  : 'Short Q&A'}
+                              </span>
+                              <span className="text-[10px] px-1.5 py-0.5 rounded bg-amber-500/10 text-amber-600 font-semibold">
+                                Manual
+                              </span>
+                            </div>
+                            <div className="text-[11px] text-[var(--text-secondary)] line-clamp-2" title={q.questionText}>
+                              {q.questionText}
+                            </div>
+                            <div className="flex items-center gap-2">
+                              <label className="text-[10px] font-semibold uppercase text-[var(--text-secondary)] shrink-0">
+                                Marks
+                              </label>
+                              <input
+                                type="number"
+                                min={0}
+                                max={maxMarks}
+                                step="0.5"
+                                value={gradeVal.marksObtained}
+                                onChange={(e) => {
+                                  const val = Math.min(maxMarks, Math.max(0, Number(e.target.value) || 0));
+                                  setGradeAnswers((prev) => ({
+                                    ...prev,
+                                    [qId]: { ...gradeVal, marksObtained: val },
+                                  }));
+                                }}
+                                className="input-field py-1.5 text-sm font-bold font-mono w-24"
+                              />
+                              <span className="text-[11px] text-[var(--text-muted)]">/ {maxMarks}</span>
+                            </div>
+                            <input
+                              type="text"
+                              placeholder="Remarks / notes for this answer..."
+                              value={gradeVal.teacherRemarks}
+                              onChange={(e) => {
+                                setGradeAnswers((prev) => ({
+                                  ...prev,
+                                  [qId]: { ...gradeVal, teacherRemarks: e.target.value },
+                                }));
+                              }}
+                              className="input-field py-1.5 text-xs"
+                            />
+                          </div>
+                        );
+                      })}
+                    </>
+                  ) : (
+                    <div className="p-3 rounded-xl border border-emerald-500/20 bg-emerald-500/10 text-xs text-emerald-700 dark:text-emerald-300 leading-relaxed">
+                      <strong>All questions in this quiz are MCQs.</strong> They are auto-graded using the stored correct
+                      option — no manual checking needed. You can still add overall remarks and save.
+                    </div>
+                  )}
                 </div>
 
                 {/* Save Actions */}
