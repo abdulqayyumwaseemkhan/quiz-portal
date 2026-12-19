@@ -518,7 +518,10 @@ const QuizAttemptPage = () => {
       saveProgressNow({ toastMessage: isCodeQuestion ? 'Code saved' : 'Answer saved' });
 
     return (
-      <div className="student-portal fixed inset-0 z-40 flex flex-col bg-[var(--bg-primary)] overflow-hidden">
+      <div
+        className="student-portal fixed inset-0 z-40 flex flex-col bg-[var(--bg-primary)] overflow-hidden"
+        style={{ height: '100dvh' }}
+      >
         {isOffline && (
           <div className="academic-badge-warning border-b px-4 py-2 text-xs font-semibold flex items-center justify-center gap-2 shrink-0">
             <WifiOff size={15} />
@@ -561,11 +564,12 @@ const QuizAttemptPage = () => {
           </div>
         </header>
 
-        <div className="flex-1 flex flex-col lg:flex-row min-h-0 overflow-hidden">
+        {/* Main workspace + right-side action rail (always side-by-side) */}
+        <div className="flex-1 flex flex-row min-h-0 overflow-hidden">
           {/* Main Workspace */}
-          <main className="flex-1 flex flex-col min-h-0 overflow-hidden">
+          <main className="flex-1 min-w-0 flex flex-col min-h-0 overflow-hidden">
             {/* Question Prompt */}
-            <div className="px-4 sm:px-5 py-3 border-b border-[var(--border)] bg-[var(--bg-surface)] shrink-0 max-h-[26vh] overflow-y-auto">
+            <div className="px-4 sm:px-5 py-2.5 border-b border-[var(--border)] bg-[var(--bg-surface)] shrink-0 max-h-[18vh] overflow-y-auto">
               <div className="flex items-center gap-2 mb-1.5 flex-wrap">
                 <span className="academic-badge academic-badge-info">{workspaceTypeLabel}</span>
                 <span className="text-xs text-[var(--text-secondary)] font-medium">
@@ -634,13 +638,9 @@ const QuizAttemptPage = () => {
                 </div>
 
                 {/* Editor & Live Preview Panes */}
-                <div className="flex-1 flex flex-col md:flex-row min-h-0 overflow-y-auto md:overflow-hidden">
+                <div className="flex-1 min-h-0 flex flex-col sm:flex-row overflow-hidden">
                   {(codeViewMode === 'split' || codeViewMode === 'editor') && (
-                    <div
-                      className={`${
-                        codeViewMode === 'split' ? 'md:w-1/2 min-h-[300px]' : 'w-full min-h-0'
-                      } flex-1 md:min-h-0 flex flex-col min-w-0`}
-                    >
+                    <div className="flex-1 min-h-0 min-w-0 flex flex-col overflow-hidden">
                       <React.Suspense
                         fallback={
                           <div className="flex-1 flex flex-col items-center justify-center gap-3 text-[var(--text-secondary)] bg-[var(--bg-muted)]">
@@ -661,11 +661,7 @@ const QuizAttemptPage = () => {
                   )}
 
                   {(codeViewMode === 'split' || codeViewMode === 'preview') && (
-                    <div
-                      className={`${
-                        codeViewMode === 'split' ? 'md:w-1/2 min-h-[260px]' : 'w-full min-h-0'
-                      } flex-1 md:min-h-0 flex flex-col min-w-0 border-t md:border-t-0 md:border-l border-[var(--border)] bg-[var(--bg-surface)]`}
-                    >
+                    <div className="flex-1 min-h-0 min-w-0 flex flex-col overflow-hidden border-t sm:border-t-0 sm:border-l border-[var(--border)] bg-[var(--bg-surface)]">
                       <div className="px-3 py-2 border-b border-[var(--border)] bg-[var(--bg-muted)] flex items-center justify-between gap-2 shrink-0">
                         <div className="flex items-center gap-2">
                           <div className="flex gap-1">
@@ -724,13 +720,13 @@ const QuizAttemptPage = () => {
             )}
           </main>
 
-          {/* Right Side Action Rail */}
-          <aside className="w-full lg:w-72 shrink-0 border-t lg:border-t-0 lg:border-l border-[var(--border)] bg-[var(--bg-surface)] flex flex-col max-h-[44vh] lg:max-h-none">
-            <div className="flex-1 overflow-y-auto p-4 space-y-3">
-              <div className="text-xs font-bold uppercase tracking-wider text-[var(--text-secondary)]">
+          {/* Right Side Action Rail (always on the side) */}
+          <aside className="w-20 sm:w-56 lg:w-72 shrink-0 border-l border-[var(--border)] bg-[var(--bg-surface)] flex flex-col min-h-0 overflow-hidden">
+            <div className="flex-1 min-h-0 overflow-y-auto p-2 sm:p-4 space-y-3">
+              <div className="hidden sm:block text-xs font-bold uppercase tracking-wider text-[var(--text-secondary)]">
                 Question Navigator
               </div>
-              <div className="grid grid-cols-6 sm:grid-cols-8 lg:grid-cols-5 gap-1.5">
+              <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-5 gap-1.5">
                 {questions.map((q, idx) => {
                   const isAnswered = userAnswers.some(
                     (ua) => ua.questionId === q._id && String(ua.answer || '').trim() !== ''
@@ -741,7 +737,7 @@ const QuizAttemptPage = () => {
                       key={q._id}
                       type="button"
                       onClick={() => goToQuestion(idx)}
-                      className={`w-8 h-8 rounded-md text-xs font-semibold transition-colors cursor-pointer ${
+                      className={`w-7 h-7 sm:w-8 sm:h-8 rounded-md text-[11px] sm:text-xs font-semibold transition-colors cursor-pointer ${
                         isCurrent
                           ? 'btn-primary p-0'
                           : isAnswered
@@ -755,29 +751,34 @@ const QuizAttemptPage = () => {
                   );
                 })}
               </div>
-              <p className="text-[11px] text-[var(--text-muted)] leading-relaxed">
+              <p className="hidden sm:block text-[11px] text-[var(--text-muted)] leading-relaxed">
                 {isCodeQuestion
                   ? 'Use Side View to code and preview together, or switch to Code Full / Preview Full. Use Reset Code to restore the starter template.'
                   : 'Write your answer here. Use Next Question to continue; your response is saved automatically.'}
               </p>
             </div>
 
-            <div className="p-4 pt-3 border-t border-[var(--border)] space-y-2 shrink-0 bg-[var(--bg-surface)]">
+            <div className="p-2 sm:p-4 sm:pt-3 border-t border-[var(--border)] space-y-1.5 sm:space-y-2 shrink-0 bg-[var(--bg-surface)]">
               <button
                 type="button"
                 onClick={handleManualSave}
                 disabled={syncState === 'saving'}
-                className="btn-secondary w-full py-2 text-xs flex items-center justify-center gap-1.5 disabled:opacity-50"
+                title={isCodeQuestion ? 'Save Code' : 'Save Answer'}
+                className="btn-secondary w-full py-2 px-1 text-xs flex items-center justify-center gap-1.5 disabled:opacity-50"
               >
-                <Save size={14} /> {syncState === 'saving' ? 'Saving...' : saveLabel}
+                <Save size={14} />
+                <span className="hidden sm:inline">{syncState === 'saving' ? 'Saving...' : saveLabel}</span>
+                <span className="sm:hidden">{syncState === 'saving' ? '...' : 'Save'}</span>
               </button>
               {hasNextQuestion ? (
                 <button
                   type="button"
                   onClick={goToNextQuestion}
-                  className="btn-primary w-full py-2.5 text-sm font-semibold flex items-center justify-center gap-1.5"
+                  title="Next Question"
+                  className="btn-primary w-full py-2.5 px-1 text-xs sm:text-sm font-semibold flex items-center justify-center gap-1 sm:gap-1.5"
                 >
-                  <span>Next Question</span>
+                  <span className="hidden sm:inline">Next Question</span>
+                  <span className="sm:hidden">Next</span>
                   <ChevronRight size={16} />
                 </button>
               ) : (
@@ -785,20 +786,24 @@ const QuizAttemptPage = () => {
                   type="button"
                   onClick={() => setShowSubmitConfirm(true)}
                   disabled={submitting}
-                  className="btn-primary w-full py-2.5 text-sm font-semibold flex items-center justify-center gap-1.5"
+                  title="Submit Quiz"
+                  className="btn-primary w-full py-2.5 px-1 text-xs sm:text-sm font-semibold flex items-center justify-center gap-1 sm:gap-1.5"
                 >
                   <CheckCircle2 size={16} />
-                  <span>{submitting ? 'Submitting...' : 'Submit Quiz'}</span>
+                  <span className="hidden sm:inline">{submitting ? 'Submitting...' : 'Submit Quiz'}</span>
+                  <span className="sm:hidden">Submit</span>
                 </button>
               )}
               <button
                 type="button"
                 onClick={goToPrevQuestion}
                 disabled={currentIdx === 0}
-                className="btn-secondary w-full py-2 text-xs flex items-center justify-center gap-1.5 disabled:opacity-40"
+                title="Previous Question"
+                className="btn-secondary w-full py-2 px-1 text-xs flex items-center justify-center gap-1 sm:gap-1.5 disabled:opacity-40"
               >
                 <ChevronLeft size={15} />
-                <span>Previous Question</span>
+                <span className="hidden sm:inline">Previous Question</span>
+                <span className="sm:hidden">Prev</span>
               </button>
             </div>
           </aside>

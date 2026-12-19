@@ -78,7 +78,7 @@ export default function QuizCodeEditor({
   return (
     <div
       className={`bg-[var(--bg-surface)] overflow-hidden ${
-        fillHeight ? 'h-full w-full flex flex-col rounded-none border-0' : 'rounded-xl border border-[var(--border)] shadow-sm'
+        fillHeight ? 'flex-1 min-h-0 w-full flex flex-col rounded-none border-0' : 'rounded-xl border border-[var(--border)] shadow-sm'
       }`}
     >
       <div className="px-3 py-2 bg-[var(--bg-muted)] border-b border-[var(--border)] flex flex-wrap items-center justify-between gap-2 shrink-0">
